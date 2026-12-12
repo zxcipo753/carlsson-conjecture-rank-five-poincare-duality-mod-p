@@ -1,8 +1,8 @@
 # The Mod-p Toral Rank Conjecture and Carlsson's Conjecture in Rank Five with Poincaré Duality
 
-**Qian Peng** (corresponding author, [qianpeng@student.unimelb.edu.au](mailto:qianpeng@student.unimelb.edu.au)) and **Peiwei Wu**
+**Qian Peng** ([ORCID](https://orcid.org/0009-0009-2486-2485), corresponding author, [qianpeng@student.unimelb.edu.au](mailto:qianpeng@student.unimelb.edu.au)) and **Peiwei Wu** ([ORCID](https://orcid.org/0009-0008-3096-1669))
 
-Preprint · December 13, 2026 · Version 1.0.0 · [Manuscript](main.tex) · [Repository](https://github.com/zxcipo753/carlsson-conjecture-rank-five-poincare-duality-mod-p) · [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)
+Preprint · December 13, 2026 · Version 2.0.0 · [Paper](main.pdf) · [LaTeX source](main.tex) · [Repository](https://github.com/zxcipo753/carlsson-conjecture-rank-five-poincare-duality-mod-p) · [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)
 
 ## Main results
 
@@ -14,9 +14,9 @@ $$
 b_k(ET\times_T X)<\infty \quad\Longrightarrow\quad b_k(X)\ge32.
 $$
 
-The same bound holds for a homotopy fiber $X$ with duality of a map $E\to BT$ with $b_k(E)<\infty$. For an almost free action on a closed connected orientable manifold the Betti bound holds at every prime, by rational duality and universal coefficients. At isotropy primes the Borel cohomology itself can be infinite, as for $T/C_p$.
+The same bound holds for a homotopy fiber $X$ with duality of a map $E\to BT$ with $b_k(E)<\infty$. For an almost free action on a nonempty closed connected orientable manifold the Betti bound holds at every prime, by rational duality and universal coefficients. At isotropy primes the Borel cohomology itself can be infinite, as for $T/C_p$.
 
-**Theorem B.** Suppose $G=(\mathbb Z/p)^5$ acts freely and continuously on a nonempty connected finite CW complex or closed connected topological manifold $X$ with mod-$p$ Poincaré duality. Then $b_{\mathbb F_p}(X)\ge32$ for **every prime $p\ge37$**. This includes closed connected $\mathbb F_p$-orientable manifolds. The proof allows a nontrivial action on cohomology, requires no cellular quotient and imposes no dimension or formality condition.
+**Theorem B.** Suppose $G=(\mathbb Z/p)^5$ acts freely and continuously on a nonempty connected finite CW complex or closed connected topological manifold $X$ with mod-$p$ Poincaré duality. Then $b_{\mathbb F_p}(X)\ge32$ for **every prime $p\ge23$**. This includes closed connected $\mathbb F_p$-orientable manifolds. The proof allows a nontrivial action on cohomology, requires no cellular quotient and imposes no dimension or formality condition.
 
 For $p\ge7$ the same conclusion follows if $3l-2<p$, where $J$ is the augmentation ideal of $\mathbb F_pG$ and
 
@@ -24,9 +24,30 @@ $$
 l=\sum_d\min\{a\ge0:J^a H^d(X;\mathbb F_p)=0\}.
 $$
 
-The inequality $l\ge6$ holds independently of the length test. For any odd prime, even without duality, the lower bound $32$ also follows if the five degree-one covering classes on $X/G$ lift modulo $p^2$ and have nonzero product modulo $p$.
+The sum satisfies $l\ge6$ without a restriction on $p$ relative to $l$.
 
-**Theorem C.** Set $S=k[t_1,\ldots,t_5]$ with $|t_i|=2$ and $\mathfrak m=(t_1,\ldots,t_5)$. In the characteristics of Theorem A, let $F$ be a nonnegatively graded finite free differential $S$-module with $\delta F\subset\mathfrak m F$ and $0<\dim_k H(F)<\infty$. Then $\operatorname{rank}_S F\ge32$ if an $S$-bilinear chain map $F\otimes_S F\to F$ of degree zero induces a Poincaré duality algebra on $F/\mathfrak m F$. It also suffices to have duality on $H(F)$ and commutativity and associativity homotopies over $S$.
+### Free actions at odd primes
+
+Theorem 1.2 gives these unconditional lower bounds. The general row imposes no duality condition.
+
+| Prime $p$ | 3 | 5 | 7 | 11 | 13 | 17, 19 | $\ge23$ |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| With mod-$p$ duality | 10 | 14 | 16 | 18 | 20 | 26 | 32 |
+| General | 10 | 14 | 16 | 18 | 20 | 22 | 22 |
+
+The proof at seven works in rank five. Restriction to a subgroup also gives 16 by the [rank-four theorem for $p\ge7$](https://doi.org/10.5281/zenodo.25136550). At thirteen the polynomial differential is square-zero and exact off the origin through parity size $m=14$. Obtaining a product is a separate step.
+
+For the covering $c:X/G\to BG$ and the coordinate characters $s_i$, let $q$ be the dimension of the space of $s\in H^1(BG;\mathbb F_p)$ with $c^*(\beta s)$ in the span of the $c^*(s_a s_b)$ for $a<b$. Theorem 1.3 gives three further tests.
+
+- If $q=5$, the bound is 32 for every odd prime with duality and for $p\ge5$ without duality. Lifts of all five covering classes modulo $p^2$ imply $q=5$. At three without duality it suffices in addition that $(g-1)^2$ vanish on $H^j(X;\mathbb F_3)$ for each $g\ne1$ and $j=1,2,3$.
+- If $q\ge4$ and duality holds, the bound is 32 at $p\ge11$ and 26 at seven.
+- With duality in formal dimension $D\le3$, the bound is 32 for every odd prime, independently of $q$. At $D=3$, $\dim H^1\ge25$ and the total is at least 52.
+
+With duality at 17 and 19 the only remaining totals below 32 are 26, 28 and 30. Proposition 22.2 forces odd formal dimension and cut $t=3$ or 4 at total 26. At 19 it also forces kernel ranks $(5,8)$, $H(A)\ne0$, $H(A)^2=0$ and $A^6|_T\ne0$. The threshold 23 is sufficient. Its optimality is open.
+
+### Algebraic bounds
+
+**Theorem C.** Set $S=k[t_1,\ldots,t_5]$ with $|t_i|=2$ and $\mathfrak m=(t_1,\ldots,t_5)$. In the characteristics of Theorem A, let $F$ be a nonnegatively graded finite free $S$-module with an $S$-linear differential $\delta$ of degree one, $\delta F\subset\mathfrak m F$, and $0<\dim_k H(F)<\infty$. Then $\operatorname{rank}_S F\ge32$ if an $S$-bilinear chain map $F\otimes_S F\to F$ of degree zero induces a Poincaré duality algebra on $F/\mathfrak m F$. It also suffices to have duality on $H(F)$ and commutativity and associativity homotopies over $S$.
 
 **Theorem D.** Without multiplication, in every characteristic different from two,
 
@@ -35,50 +56,49 @@ $$
 \ \ge\ 32\left|\dim_k H^{\mathrm{even}}(F)-\dim_k H^{\mathrm{odd}}(F)\right|.
 $$
 
-This gives $32$ for cohomology in one parity. Without duality a strictly unital graded symmetric chain product gives rank at least $20$ in the characteristics of Theorem A. Both topological conclusions of Theorem A retain the lower bound $20$ for nonempty spaces without duality. The corresponding bound for free actions in Theorem B holds for $p\ge23$.
+This gives 32 for homology in one parity. In the characteristics of Theorem A a two-sided degree-zero unit for the product induced on the fiber suffices for rank at least 22. The original chain map need not be symmetric, associative or strictly unital. Both topological assertions of Theorem A retain the bound 22 for nonempty spaces without duality. Theorem D(iii) gives the general row above.
 
-## Reading the proof
+## Reading guide
 
-- **Part I, Sections 2–6.** A perfect top pairing passes between the fiber and cohomology. In odd formal dimension an exterior class bounds the symplectic kernel rank. In even formal dimension five relations of the unit give ten independent pair products, forcing incompatible ranks for a four-form.
-- **Part II, Section 7.** The singular cochain model gives a relative symmetry homotopy and a minimal free module carrying the cup product on the fiber.
-- **Part III, Sections 8–13.** The direct transfer proves the length criterion. Comparing both inputs on one resolution recovers the entire fiber multiplication. At $p=37$ the only remaining possible defect factors through three twelfth powers. The product rule with one cycle suffices for descent over high powers and for the bundle argument.
-- **Part IV, Sections 14–17.** The paper treats the additional criteria, the [characteristic-two comparison](https://arxiv.org/abs/2607.22844), six-dimensional three-forms and the arithmetic boundaries. The proof leaves the general mixed-parity cases at $3,5$ in Theorem A and the unrestricted odd primes through $31$ in Theorem B unresolved. The threshold $37$ is sufficient and its optimality is unknown.
+- **Part I, Sections 2–6** develops the signed tensor square for odd differential degree, the fourth exterior cup before multiplication, and the symmetric form that excludes an even remainder of rank two. The duality proof uses symplectic contraction or five relations of the unit and a four-form on the fiber.
+- **Part II, Section 7** constructs the torus model on singular cochains and relates the relative chain homotopies to cup on its fiber.
+- **Part III, Sections 8–13** establishes the Loewy-length criterion and the direct comparison on a periodic resolution, including the three twelfth powers at 37.
+- **Sections 14–19** add a cyclic coordinate, recover a polynomial differential from the two exterior states, and distinguish Frobenius descent from the transport of cup. Cuts in a flag control the extra operators. A two-step filtration separates the image and quotient of a square-zero action on homology.
+- **Sections 20–22** prove the prime bounds. A local lift controls the remaining error at total 28. At total 30 the top projection and cancellation using the exterior coefficient handle the last cases at 23.
+- **Part IV, Sections 23–27** proves the covering and dimension criteria, gives the [characteristic-two comparison](https://arxiv.org/abs/2607.22844v3), and treats three-forms in dimension six and the arithmetic limits of the arguments.
 
-Related preprints cover [rank four over the rationals](https://doi.org/10.5281/zenodo.25132063), [rational rank five with duality](https://doi.org/10.5281/zenodo.25133710) and [rank four in positive characteristic](https://doi.org/10.5281/zenodo.25133960).
+Related work also covers [rank four over the rationals](https://doi.org/10.5281/zenodo.25132063) and [rational rank five with duality](https://doi.org/10.5281/zenodo.25133710).
 
-## Reproducing the finite checks
+## Reproducing the finite calculations
 
-The [standalone verifier](verify_carlsson_rank5_pd.py) uses only the Python 3 standard library and requires Python 3.8 or later. Run both commands from the repository root.
+The [standalone verifier](verify_carlsson_rank5_pd.py) uses the Python 3 standard library. From the directory containing the script, run any of the following commands.
 
 ```sh
 python3 -W error -I -B verify_carlsson_rank5_pd.py
 python3 -W error -I -B -O verify_carlsson_rank5_pd.py
+python3 -W error -I -B verify_carlsson_rank5_pd.py --mode primary
+python3 -W error -I -B verify_carlsson_rank5_pd.py --mode independent
 ```
 
-Both modes pass 89 distinct named semantic negative controls by rejecting the altered cases. They produce byte-identical output ending in `PASS`.
+All four commands produce identical standard output. The default runs both routes and compares the canonical JSON byte for byte. Each single-route command verifies the same fixed digest. The routes share regression tests for the original models and compute the additional cut, coefficient, matrix and incidence data by separate reductions. Every named negative control must reject its altered case with the expected diagnostic.
 
 ```text
-LK 6 det 3 {3: 1} Smith {3: 1} ranks(2,3,5,7) [1, 0, 1, 1]
-LK 8 det 805306368 {2: 28, 3: 1} Smith {1: 1, 2: 26, 12: 1} ranks(2,3,5,7) [1, 27, 28, 28]
-LK 10 det 2785365088392105618523029504 {2: 88, 3: 2} Smith {1: 166, 4: 43, 36: 1} ranks(2,3,5,7) [166, 209, 210, 210]
-Hitchin: 20 indeterminates, 216 centroid triples, 36 quadratic pairs, 126 beta units
-cup trees 32040 signed trace [0, 0, 0, 120, 120, 120] shuffles 30
-Cech supports 32, determinant insertions 25920, four-forms 2187
-involutions: integer Euler difference 64 including exterior factor, fields (3, 5, 7, 11, 13, 17, 37, 41, 97)
-rank-five PD models: Koszul ranks 32 and 64, 5 independent coefficients, q=2,3,5
-polynomial homotopies: 16 symmetry pairs, 64 associators
-truncated logarithms 9 diagonals 16, periodic indices 0..12
-bounds: pair=58, unary=88, ungrouped=40, grouped=37, double=68<71, p0=37, before grouping at 37: 10
-pivot words 65520 surviving exponent triples (31,37,41) [28, 1, 0] 37: [(12, 12, 12)]
-shuffle boundaries and cut signs 923 paths
-perturbation inclusion, projection, Clifford lift and Frobenius curvature
-two-input powers: recurrence through 30, 36, 40
-non-PD comparison: h<20, p>=23, mixed cost >=72>69 and double length >=43>38
-distinct named semantic negative controls: 89
+Rank five | exact finite checks
+p             3  5  7 11 13 17 19 23 29 31 37+
+PD           10 14 16 18 20 26 26 32 32 32 32
+General      10 14 16 18 20 22 22 22 22 22 22
+Cup trees 32040 | determinant insertions 25920 | shuffle paths 923
+Flags 65520 (32768 of length 15) | comparison envelopes 42
+Koszul strands 729 | bit relations 9216 | weight tests 6530
+Covering profiles 162 | degree-five determinant 65536
+Kernel telescopes (17,19,23) 13 15 17
+Distinct named semantic negative controls 251
+Canonical JSON bytes 14240
+Canonical JSON SHA-256 b432afea5c07279a97c0d593a39b4a2064a312d3591f5438c6250ede0d1ac7b9
 PASS
 ```
 
-The computations check finite examples, coefficient identities, signs, matrix reductions and the numerical bounds. The general bundle, topology and transfer arguments are proved analytically in the manuscript.
+The digest covers the canonical data record. The calculations test finite identities, signs, examples and numerical ranges. The kernel-bundle arguments, comparison maps and conclusions for arbitrary actions are proved in the paper.
 
 ## Author contributions and use of AI
 

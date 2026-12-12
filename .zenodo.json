@@ -3,7 +3,7 @@
   "upload_type": "publication",
   "publication_type": "preprint",
   "publication_date": "2026-12-13",
-  "version": "1.0.0",
+  "version": "2.0.0",
   "access_right": "open",
   "license": "CC-BY-4.0",
   "creators": [
@@ -16,7 +16,7 @@
       "orcid": "0009-0008-3096-1669"
     }
   ],
-  "description": "Let k be a field of characteristic zero or prime characteristic at least seven. For a connected space with Poincaré duality cohomology over k and a continuous action of the five-torus, finite total Borel cohomology over k implies a total Betti number of at least 32 over k. The same conclusion holds for a homotopy fiber with duality over the classifying space of the five-torus when the source has finite total cohomology. For every prime p at least 37, a free continuous action of the rank-five elementary abelian p-group on a nonempty connected finite CW complex or closed connected topological manifold with mod-p Poincaré duality forces total mod-p Betti number at least 32. The action on cohomology may be nontrivial. For primes p at least seven the same conclusion holds if 3l − 2 is strictly less than p, where l is the sum of the Loewy lengths of the cohomology groups. Both bounds are sharp. The algebraic estimate uses a binary chain map over a polynomial ring in five degree-two variables whose fiber is a Poincaré duality algebra. Comparison on a common periodic resolution recovers the full fiber product. At p = 37 a flag adapted to the generic kernel confines the possible Leibniz defect to terms that vanish whenever either argument is a cycle.",
+  "description": "For every prime p ≥ 23, a free continuous action of (ℤ/p)⁵ on a nonempty connected finite CW complex or a closed connected topological manifold with mod-p Poincaré duality forces total mod-p Betti number at least 32. The same conclusion holds at p ≥ 7 when 3l − 2 < p, where l is the sum of the Loewy lengths of the cohomology groups. Without duality the bound is 22 for p ≥ 17. At p = 17 and 19 duality increases the bound to 26. At p = 3, 5, 7, 11 and 13 the bounds in both settings are 10, 14, 16, 18 and 20, respectively. With duality, the bound 32 holds at all odd primes in formal dimension at most three, with a stronger bound of 52 in dimension three. It also holds when the covering Bocksteins in five independent directions lie in the span of products of the covering characters, or in four directions for p ≥ 11. Five directions suffice without duality for p ≥ 5. The finite-group comparison adds a cyclic coordinate, bounds products of operators by cuts in a flag, and resolves the image and quotient of a square-zero homology action separately. At 23 the exterior coefficient of the binary map cancels the obstruction on kernel classes. For five-torus actions with finite total Borel cohomology in characteristic zero or at least seven, the bounds are 32 with duality and 22 without it. Both bounds of 32 are sharp. The algebraic proof uses a binary chain map over five polynomial variables and a symmetric form on the even kernel bundle.",
   "keywords": [
     "toral rank conjecture",
     "Carlsson's conjecture",
