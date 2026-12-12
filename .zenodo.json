@@ -1,0 +1,30 @@
+{
+  "title": "The Mod-p Toral Rank Conjecture and Carlsson's Conjecture in Rank Five with Poincaré Duality",
+  "upload_type": "publication",
+  "publication_type": "preprint",
+  "publication_date": "2026-12-13",
+  "version": "1.0.0",
+  "access_right": "open",
+  "license": "CC-BY-4.0",
+  "creators": [
+    {
+      "name": "Peng, Qian",
+      "orcid": "0009-0009-2486-2485"
+    },
+    {
+      "name": "Wu, Peiwei",
+      "orcid": "0009-0008-3096-1669"
+    }
+  ],
+  "description": "Let k be a field of characteristic zero or prime characteristic at least seven. For a connected space with Poincaré duality cohomology over k and a continuous action of the five-torus, finite total Borel cohomology over k implies a total Betti number of at least 32 over k. The same conclusion holds for a homotopy fiber with duality over the classifying space of the five-torus when the source has finite total cohomology. For every prime p at least 37, a free continuous action of the rank-five elementary abelian p-group on a nonempty connected finite CW complex or closed connected topological manifold with mod-p Poincaré duality forces total mod-p Betti number at least 32. The action on cohomology may be nontrivial. For primes p at least seven the same conclusion holds if 3l − 2 is strictly less than p, where l is the sum of the Loewy lengths of the cohomology groups. Both bounds are sharp. The algebraic estimate uses a binary chain map over a polynomial ring in five degree-two variables whose fiber is a Poincaré duality algebra. Comparison on a common periodic resolution recovers the full fiber product. At p = 37 a flag adapted to the generic kernel confines the possible Leibniz defect to terms that vanish whenever either argument is a cycle.",
+  "keywords": [
+    "toral rank conjecture",
+    "Carlsson's conjecture",
+    "Poincaré duality",
+    "elementary abelian group actions",
+    "equivariant cohomology",
+    "differential modules",
+    "vector bundles"
+  ],
+  "language": "eng"
+}
