@@ -641,9 +641,14 @@ def cyclic():
             if n > 1:
                 check(w(n) - w(n - 2) == p, "polynomial drop")
                 check(sum(1 if j % 2 else p - 1 for j in (n, n - 1)) == p, "periodic square")
+    seen_pairs = set()
     for p in (3, 5, 7, 11, 13, 17, 37, 41):
-        diagonal(p, p)
-        diagonal(p, max(3, (p + 14) // 15))
+        second_jump = 2 if p == 3 else max(3, (p + 14) // 15)
+        for jump in (p, second_jump):
+            check((p, jump) not in seen_pairs, "duplicate diagonal pair")
+            seen_pairs.add((p, jump))
+            diagonal(p, jump)
+    check(len(seen_pairs) == 16, "expected 16 distinct diagonal pairs")
     reject("untruncated-norm", 1 + (7 - 2) >= 7)
     reject("even-prime-log-square", 2 - 2 > 0)
     reject("wrong-translation-weight", 2 == 41)
@@ -917,6 +922,99 @@ def endpoint_matrices():
     print("two-input powers: recurrence through 30, 36, 40")
 
 
+EXPECTED_REJECTIONS = frozenset({
+    "Hitchin-antisymmetric-wedge",
+    "Hitchin-missing-half",
+    "Hitchin-wrong-volume-sign",
+    "arity-p-counted-as-zero",
+    "associator-survives-on-fiber",
+    "automatic-37-single-letter-exclusion",
+    "automatic-even-Tor-collapse",
+    "bound-37-applied-at-31",
+    "centroid-one-slot-negated",
+    "commutator-survives-on-fiber",
+    "composite-transfer-at-139",
+    "degree-23-log-shifts-vanish",
+    "degree-28-power-vanishes",
+    "degree-29-power-survives",
+    "degree-zero-Hilbert-cancellation",
+    "delete-odd-odd-term",
+    "dependent-primitives",
+    "drop-HPL-correction",
+    "drop-associator-homotopy",
+    "drop-commutativity-homotopy",
+    "drop-log-mixed-degree",
+    "endpoint-31-equal-powers",
+    "endpoint-binomial-cancellation",
+    "endpoint-no-defect-on-all-inputs",
+    "endpoint-output-in-top",
+    "equal-eigenspaces-in-char-two",
+    "even-flip-on-odd-pair",
+    "even-prime-log-square",
+    "false-strict-unit",
+    "field-trace-lift",
+    "forget-exterior-negation",
+    "free-parity-imbalance",
+    "inserted-frame-projected-in-top-degree",
+    "invert-LK-rank-10-mod-2",
+    "invert-LK-rank-10-mod-3",
+    "invert-LK-rank-6-mod-3",
+    "invert-LK-rank-8-mod-2",
+    "invert-LK-rank-8-mod-3",
+    "length-test-at-13",
+    "linearize-diagonal",
+    "lose-divided-difference-L",
+    "loss-37-from-bottom",
+    "negate-associator-primitive",
+    "non-PD-same-cost-at-19",
+    "nonalternating-odd-fiber",
+    "nonzero-30-mod-2",
+    "nonzero-30-mod-3",
+    "nonzero-30-mod-5",
+    "nonzero-360-mod-2",
+    "nonzero-360-mod-3",
+    "nonzero-360-mod-5",
+    "nonzero-720-mod-2",
+    "nonzero-720-mod-3",
+    "nonzero-720-mod-5",
+    "odd-skew-form-nondegenerate",
+    "off-diagonal-determinant-trace",
+    "pair-n-two-at-41",
+    "parity-word-one-deletion",
+    "permit-thirteen-cycle-kernel",
+    "positive-bottom-loss-at-41",
+    "rank-seven-fits",
+    "repeated-form-slot",
+    "same-index-unit-isolation",
+    "self-loop-counted",
+    "short-transfer-at-83",
+    "single-mixed-cost-at-37",
+    "single-mixed-cost-at-41",
+    "singular-PD-degree-5",
+    "singular-PD-degree-6",
+    "sixth-power-kills-eleven-block",
+    "strict-Loewy-saving-from-PD",
+    "three-active-coordinates-at-41",
+    "three-input-bound-at-113",
+    "too-small-radical",
+    "torsion-orbit-contraction-unit",
+    "two-letter-path-budget-at-37",
+    "two-letter-path-budget-at-41",
+    "two-mixed-pair-steps-at-41",
+    "unsigned-interchange-odd-square",
+    "unsigned-shuffle-middle",
+    "unskewed-form-slot",
+    "untruncated-norm",
+    "wrong-HPL-inclusion",
+    "wrong-HPL-projection",
+    "wrong-Koszul-sign",
+    "wrong-block-sign",
+    "wrong-mixed-sign",
+    "wrong-residue-degree",
+    "wrong-translation-weight",
+})
+
+
 def main():
     lefschetz()
     hitchin()
@@ -932,7 +1030,7 @@ def main():
     perturbation()
     endpoint_matrices()
     without_duality()
-    check(len(rejections) >= 40, "insufficient negative controls")
+    check(rejections == EXPECTED_REJECTIONS and len(rejections) == 89, "negative control mismatch")
     print("distinct named semantic negative controls:", len(rejections))
     print("PASS")
 

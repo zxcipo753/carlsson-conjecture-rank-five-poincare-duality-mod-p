@@ -77,7 +77,9 @@ action, meaning one with finite stabilizers, and rational coefficients. His alge
 formulation \cite[\S8]{Hal87} studies the effect of adjoining exterior primitives to a
 commutative differential graded algebra.
 Carlsson's papers \cite{Carl83,Carl86} concern elementary abelian \(2\)-groups. The
-topological conjecture for a free action of \((\Z/p)^r\) asks for \(b_{\F_p}(X)\ge 2^r\).
+topological conjecture for a free action of \((\Z/p)^r\) on a nonempty finite CW complex
+asks for \(b_{\F_p}(X)\ge 2^r\); without a finiteness restriction the contractible space
+\(EG\) has \(b_{\F_p}(EG)=1\).
 For the odd-prime formulation see Allday--Puppe \cite{AP} and Iyengar--Walker
 \cite[Remark~3.3]{IW}.
 
@@ -101,7 +103,7 @@ The same bound holds if \(X\) is the homotopy fiber of any map \(E\to BT\) with
 \end{mainthm}
 
 \begin{corollary}\label{cor:orient}
-An almost free action of \(T\) on a closed connected orientable topological manifold \(X\)
+An almost free action of \(T\) on a nonempty closed connected orientable topological manifold \(X\)
 implies \(b_{\F_p}(X)\ge32\) for every prime \(p\).
 \end{corollary}
 
@@ -117,15 +119,15 @@ Loewy lengths by
 A zero group contributes zero to this sum.
 
 \begin{mainthm}[Topological Carlsson conjecture in rank five with duality]\label{thm:B}
-Let \(G\) act freely and continuously on a nonempty connected finite CW complex or a closed
-connected topological manifold \(X\). Suppose \(H^*(X;\F_p)\) is a Poincar\'e duality
-algebra. Then
+Let \(G\) act freely and continuously on a nonempty connected finite CW complex or a
+nonempty closed connected topological manifold \(X\). Suppose \(H^*(X;\F_p)\) is a
+Poincar\'e duality algebra. Then
 \[
   b_{\F_p}(X)\ge32
   \quad\text{if}\quad p\ge37
   \quad\text{or if}\quad p\ge7\ \text{and}\ 3l-2<p .
 \]
-In particular, the assertion holds in these ranges for every closed connected
+In particular, the assertion holds in these ranges for every nonempty closed connected
 \(\F_p\)-orientable manifold.
 \end{mainthm}
 
@@ -171,10 +173,12 @@ estimated is nonempty.
 \end{enumerate}
 \end{mainthm}
 
-For free actions we also show \(l\ge6\). At any odd prime one obtains \(32\) without duality
-if the five degree-one covering classes on \(X/G\) lift modulo \(p^2\) and have nonzero
-product modulo \(p\). Part~IV includes these criteria and the characteristic-two comparison
-with VandeBogert \cite{VB}.
+For free actions we also give a direct derivation of the Loewy-length lower bound
+\(l\ge6\) in the present continuous-action framework (compare the classical cellular and
+perfect-complex inequalities of \cite{ABIM,ABI,HS}). At any odd prime one obtains \(32\)
+without duality if the five degree-one covering classes on \(X/G\) lift modulo \(p^2\) and
+have nonzero product modulo \(p\). Part~IV includes these criteria and the
+characteristic-two comparison with VandeBogert \cite{VB}.
 
 \subsection*{Previous bounds and the role of multiplication}
 
@@ -188,9 +192,10 @@ counterexamples \cite{Am20}.
 
 For products of spheres, Hanke \cite{Hanke} proves the rank restriction when the prime is
 sufficiently large in terms of dimension. Heller--Stephan \cite{HS} develop a \(p\)-DG
-formulation of the algebraic problem. On the commutative algebra side the work of Horrocks
-\cite{Horrocks} and Avramov--Buchweitz--Iyengar \cite{ABI} relates free modules with small
-homological support to bundles and differential flags. Walker's proof for modules
+formulation of the algebraic problem. On the commutative algebra side the work of Horrocks \cite{Horrocks},
+Avramov--Buchweitz--Iyengar \cite{ABI} and Avramov--Buchweitz--Iyengar--Miller \cite{ABIM}
+relates free modules with small homological support to vector bundles, differential flags
+and Loewy-length bounds. Walker's proof for modules
 \cite{Walker} uses the signed square. The counterexamples of Iyengar--Walker \cite{IW} to
 extensions to complexes in odd characteristic explain the risk in discarding multiplication.
 R\"uping--Stephan \cite{RS} use multiplicative structure to obstruct topological
@@ -198,8 +203,24 @@ realization. In characteristic two VandeBogert \cite[Theorem~A and Corollary~C]{
 the flag and free-action bounds in arbitrary rank.
 
 Our rational rank-four and rank-five results \cite{PW4,PW5} concern principal extensions of
-commutative differential graded algebras. The latter allows arbitrary positive even weights
-under duality. In positive characteristic we work with degree-two variables and an
+commutative differential graded algebras, and our modular rank-four paper \cite{PWmod}
+treats the torus and free finite-group bounds in rank four. Several architectural
+ingredients in the present work are adapted from \cite{PW5} and \cite{PWmod}, including the
+partial-trace rank-six calculation, missing top column recovery, five unit relations and
+four-form contradiction from \cite{PW5}, as well as the singular torus model, marked
+two-input periodic-resolution comparison, deformed cyclic diagonal and covering-class
+criterion from \cite{PWmod}; we include self-contained proofs throughout because the
+hypotheses and modular controls change in essential ways. Specifically, five new
+ingredients are required here: (a)~weakening the algebraic hypothesis from a commutative
+differential graded algebra to a binary chain map without commutativity or associativity
+homotopies; (b)~exact integer eigenspace and integral determinant control in positive
+characteristic; (c)~recovering the complete fiber cup product modulo \(\fm\) rather than
+only the unit actions (which coincide for all unital products on a pointed vector space and
+recover neither the duality pairing nor the four-form); (d)~the adapted generic-kernel flag
+establishing the matrix-power bound \(A_i^{m'-2}=0\); and (e)~closing the exceptional prime
+\(p=37\) via the one-cycle Leibniz rule and high-power duality descent.
+
+In positive characteristic we work with degree-two variables and an
 associative cup product on singular cochains. A free replacement can lose strict
 associativity. Part~I separates three uses of multiplication. Products of connecting classes
 on punctured affine space involve at most two entries other than the unit on the base. A
@@ -207,14 +228,11 @@ perfect pairing descends by adjoining primitives one at a time, or by using larg
 the parameters. Only at the final four-form in even formal dimension do we need to
 reassociate four elements, and there we work on the fiber itself.
 
-Part~II constructs the torus model and the relative homotopies directly. For the finite
-group, our rank-four comparison \cite{PWmod} gives \(16\) at \(p\ge17\) using the actions of
-the unit. These actions are identical for every unital product on a fixed pointed vector
-space. They recover neither the duality pairing nor the four-form. Part~III therefore
-identifies the entire product. A direct comparison of the two parenthesizations uses five
-paths in the Loewy filtration. At \(l=30\) its sufficient inequality first holds at \(149\).
-We instead compare the two inputs on a common resolution, then choose a basis respecting
-both the filtration and the kernel over the fraction field. The single remaining possibility
+Part~II constructs the torus model and the relative homotopies directly. In Part~III, a
+direct comparison of the two parenthesizations uses five paths in the Loewy filtration,
+whose sufficient inequality at \(l=30\) first holds at \(149\).
+We instead compare the two inputs on a common resolution, identify the entire cup product
+modulo \(\fm\), and apply the adapted generic-kernel flag. The single remaining possibility
 at \(37\) factors through three twelfth powers. Two successive bounds on the ranks of the
 cycle bundles make the product rule exact on all pairs used in the proof.
 
@@ -271,8 +289,8 @@ This identity applies to any change by a boundary.
 
 Now lift the unit of \(H\) to \(u\in F^0\). In this case \(A=m_0(u,-)\) acts as the identity
 on cohomology, hence is a quasi-isomorphism. Tensoring with \(K_1\) proves it is invertible
-on the fiber. In fact the fiber product is associative and symmetric, since homotopies
-reduce to zero there. The lifted cohomological unit satisfies \(m_0(u,u)=u\) by degree zero.
+on the fiber. In fact the fiber product is associative and symmetric, since their Hom boundaries
+reduce to zero on the minimal fiber. The lifted cohomological unit satisfies \(m_0(u,u)=u\) by degree zero.
 Its action on the fiber is therefore an invertible idempotent, hence the identity.
 Normalization preserves both the fiber product and the cohomology product. Whenever
 \(A\simeq1\), also \(A^{-1}\simeq1\) by multiplying the homotopy by \(-A^{-1}\) for the
@@ -329,7 +347,8 @@ associator homotopy. For the binary hypothesis alone the conclusion for \(H\) is
 pairing. Associativity on \(H\) is not implicit in this terminology.
 
 \begin{proposition}[Descent using high powers]\label{prop:large}
-Suppose that \(\mu\) is graded symmetric and strictly unital, that \eqref{eq:3} is a perfect
+Suppose that \(V^D\) is one-dimensional with top orientation induced by \(\tau:F\to L_D\),
+that \(\mu\) is graded symmetric and strictly unital, that \eqref{eq:3} is a perfect
 chain pairing, and that the Leibniz rule for \(\mu\) holds whenever at least one of the two
 arguments is a cycle. Then \(\mu\) induces a product on \(H\) with perfect top product
 pairing.
@@ -1421,9 +1440,9 @@ quasi-isomorphisms.
 
 \begin{lemma}[Degree and drop]\label{lem:drop}
 For a projected composition of \(L\) Ext monomial leaves and \(L-2\) homotopies, let
-\(A_i,B_i\) count the total polynomial and exterior exponents in coordinate \(i\). Write the
-output \(t^{A+d}s^{b'}\), and write \(B=\sum_i B_i,\ b'_*=\sum_i b_i'\). Label degrees
-telescope. With exact drop preservation one has
+\(\alpha_i,B_i\) count the total polynomial and exterior exponents in coordinate \(i\).
+Write the output \(t^{\alpha+d}s^{b'}\), and write \(B=\sum_i B_i,\ b'_*=\sum_i b_i'\).
+Label degrees telescope. With exact drop preservation one has
 \[
   2\textstyle\sum d_i=B-b'_* - L+2,\quad
   p d_i=B_i-b'_i,\qquad L-2=(p-2)\textstyle\sum d_i . \tag{18}\label{eq:18}
@@ -1433,7 +1452,7 @@ any such projected tree with \(L>2\), including when \(L\ge p\).
 \end{lemma}
 \begin{proof}
 Each homotopy lowers degree by one and preserves drop. Equating degrees gives the first
-equality, and matching \(pA_i+B_i\) with \(p(A_i+d_i)+b'_i\) gives the second. Substitution
+equality, and matching \(p\alpha_i+B_i\) with \(p(\alpha_i+d_i)+b'_i\) gives the second. Substitution
 gives the third.
 Each \(d_i\ge0\) since \(B_i-b'_i\ge-1\) is divisible by \(p\). Thus no \(3\le L<p\)
 contributes. Two leaves give the cohomological composition.
@@ -1613,13 +1632,13 @@ Evaluate \(p_V I'\alpha\) on bottom cycles. Each term uses one operation leaf an
 paths on the inputs and output, including the final corrections in \(p_V\) on the same
 output path. There are \(L-1\) homotopies. Input and projected output have resolution degree
 and weight zero. Hence \eqref{eq:20} holds with \(L-1\) in place of \(L-2\), since
-\(2\sum A_i+B-(L-1)=0\) and \(pA_i+B_i=(p-1)j_i\).
+\(2\sum \alpha_i+B-(L-1)=0\) and \(p\alpha_i+B_i=(p-1)j_i\).
 
 For use also with the interchange, consider \eqref{eq:20} with \(L-1\) on the left,
 \(L\le3l-2<p\), and arbitrary polynomial output. We have \(L-1\le p-2\). If \(n>0\),
 equality is necessary, with \(n=1\) and \(j=0\). Then a single coordinate must occur \(p\)
 times, impossible since each exterior monomial is squarefree and \(L\le p-1\). Hence
-\(n=j=B=0\) and \(L=1\). In the bottom evaluation \(A=0\) as well. This argument includes
+\(n=j=B=0\) and \(L=1\). In the bottom evaluation \(\alpha=0\) as well. This argument includes
 the equality \(3(l-1)=p-2\).
 
 The sole term evaluates an Ext constant by the discard map and is precisely the constant
@@ -2065,10 +2084,11 @@ allows at most \(58\) original steps. This would give
 
 For ordinary pair entries a step acts by \(A_i\) on exactly one input in each summand. Group
 the terms for each fixed tree of multiplications and homotopies, coordinate \(i\), and
-sequence of choices of input or output leg. If \(f_i s_i\) is the Hom leaf, each such group
-has polynomial label factor, up to scalar and grading signs,
+sequence of choices of input or output leg. By \eqref{eq:31}, \(n_i=1\) produces one extra
+polynomial factor \(t_i\) in the active coordinate. If \(f_i s_i\) is the Hom leaf, each
+such group contributes, up to scalar and grading signs,
 \[
-  A_i^a f_i(A_i^b\otimes A_i^c),\qquad
+  t_i A_i^a f_i(A_i^b\otimes A_i^c),\qquad
   a+b+c=p-1 . \tag{31b}\label{eq:31b}
 \]
 To see the grouping, expand \(U'\) and \(D'\) recursively in the new leaves before
@@ -2097,6 +2117,9 @@ a group of consecutive generators in a free flag.
 A finite free flag over \(S\) with nonzero finite-dimensional cohomology and differential
 strictly decreasing the block index has at least six blocks.
 \end{lemma}
+\noindent\emph{Remark.} After localizing at \(\fm\), this lower bound is also a special
+case of the class inequality of Avramov--Buchweitz--Iyengar \cite[Theorem~3.1]{ABI}. We give
+a direct augmented-\Cech{} proof below.
 \begin{proof}
 Tensor the flag with the augmented \Cech{} complex on the five variables, with total
 differential \(d_{\mathrm{C}}+(-1)^i\delta\) in column \(i\). Projection to column zero is a
@@ -2147,9 +2170,11 @@ excludes \(n=2\).
 By \eqref{eq:29} the two-leaf terms give exactly the Hom differential of
 \(F^{\otimes_S2}\to F\), including the tensor signs because polynomial coefficients are
 even. After projecting a transferred cycle, its Hom differential therefore vanishes except
-possibly at \(p=37,\ m'=15\). There it is a sum of \eqref{eq:31b} with all three exponents
-12, by moving the possible higher terms to the other side. In particular the projected cycle
-is an \(S\)-bilinear chain map away from this exception.
+possibly at \(p=37,\ m'=15\). There it is a sum of terms
+\(\lambda_i t_i A_i^{12}f_i(A_i^{12}\otimes A_i^{12})\) (\(\lambda_i\in k\)) of the form
+\eqref{eq:31b} with all three exponents \(12\), by moving the possible higher terms to the
+other side. In particular the projected cycle is an \(S\)-bilinear chain map away from this
+exception.
 \end{proposition}
 
 \section{The fiber product and the endpoint}\label{sec:endpoint}
@@ -2179,13 +2204,14 @@ Section~\ref{sec:transfer} we have proved
 \[
   \bar m_S(v,w)=v\smile w . \tag{32}\label{eq:32}
 \]
-In particular the full multiplication, its unit, its graded signs and its duality pairing
-are preserved. The calculation uses two different weight statements. Equation \eqref{eq:27}
-used bounded losses and both output projections. The evaluation of \(I'\alpha\) used exact
-drops after projecting the pair twist and re-expanding it. Assuming exact drops on the
-original group diagonal would be false.
-In particular, wherever the differential in Proposition~\ref{prop:defect} vanishes on the
-projected cycle, Theorem~\ref{thm:C} applies and contradicts \(h<32\).
+In particular the full multiplication, its unit, its graded signs and, under the duality
+hypothesis of Theorem~\ref{thm:B}, its duality pairing are preserved. The calculation uses
+two different weight statements. Equation \eqref{eq:27} used bounded losses and both output
+projections. The evaluation of \(I'\alpha\) used exact drops after projecting the pair twist
+and re-expanding it. Assuming exact drops on the original group diagonal would be false.
+Under the duality hypothesis of Theorem~\ref{thm:B}, wherever the differential in
+Proposition~\ref{prop:defect} vanishes on the projected cycle, Theorem~\ref{thm:C} applies
+and contradicts \(h<32\).
 
 \subsection{The exceptional case at thirty-seven}
 
@@ -2196,7 +2222,8 @@ Suppose \(p=37,\ m'=15\). The formal dimension \(D\) of \(V\) is odd, since othe
   E_\mu(u,v)=\delta\mu(u,v)-\mu(\delta u,v)
   -(-1)^{|u|}\mu(u,\delta v).
 \]
-For \(m_S\), \eqref{eq:31b} implies the following two facts, also after any localization.
+For \(m_S\), Proposition~\ref{prop:defect} and \eqref{eq:31b} imply the following two facts,
+also after any localization (multiplication by \(t_i\) preserves both properties).
 \begin{enumerate}
 \item \(E_{m_S}(u,v)=0\) whenever either argument is killed by every \(A_i^{12}\).
 \item \(\tau E_{m_S}=0\), where \(\tau\) is the top projection of Section~\ref{sec:dual}.
@@ -2226,9 +2253,9 @@ in one slot, including over the affine charts.
 It follows that \(c^{\wedge4}\ne0\) in \(H_U^4(\Lambda^4 X_1)\). Indeed take the left-nested
 fourfold product of \(c\)'s. Every multiplication has a right-hand odd cycle, so it gives a
 bundle product on the relevant kernels. A local primitive of a left factor times this right
-factor is a primitive of their product. Thus \((\partial\alpha)c=\partial(\alpha c)\),
-writing \(\partial\) for connection as in Section~\ref{sec:ker}, and \(1c=c\). More
-explicitly, for the connecting operator \(\partial_{\mathrm{conn}}\) we have
+factor is a primitive of their product. Writing \(\partial_{\mathrm{conn}}\) for the
+connecting operator of Section~\ref{sec:ker}, we have
+\((\partial_{\mathrm{conn}}\alpha)c=\partial_{\mathrm{conn}}(\alpha c)\) and \(1c=c\), so
 \[
   P_j(1)c=\partial_{\mathrm{conn}}(P_{j-1}(1)c),\qquad 1\le j\le3.
 \]
@@ -2292,6 +2319,11 @@ Section~\ref{sec:even}, a contradiction.
 For the free actions of Part~III one has \(l\ge6\), without any assumption on \(l\) relative
 to \(p\). Under duality the lengths in complementary degrees agree.
 \end{proposition}
+\noindent\emph{Remark.} The Loewy-length inequality \(\sum_d\ell\ell_{kG}H^d(X;k)\ge r+1\)
+has classical cellular antecedents and follows for perfect complexes from the
+complete-intersection bound of Avramov--Buchweitz--Iyengar--Miller
+\cite[Theorem~7]{ABIM}; see Heller--Stephan \cite[(1.1)]{HS}. The proof below gives a direct
+derivation in the continuous-action setting of Part~III.
 \begin{proof}
 Apply \(\Hom_Q(P,-)\) to the filtration in Section~\ref{sec:res} with the polynomial
 translations acting by precomposition. This preserves exact sequences by termwise
@@ -2483,10 +2515,12 @@ The sign and rank tests cover all \(32\) Laurent supports, \(32{,}040\) parenthe
 expressions, \(720\) permutations for the partial trace, \(25{,}920\) determinant insertions
 and \(2{,}187\) four-form tests over nine fields. Other tests include \(923\) shuffle paths,
 Koszul examples of ranks \(32\) and \(64\), polynomial homotopies, truncated logarithms,
-sixteen cyclic diagonal examples, perturbation formulas and \(65{,}520\) pivot words of
-lengths four through fifteen. The program rejects \(89\) distinct named semantic negative
-controls. The bundle arguments, the topological comparisons and the transfer theorems are
-proved analytically above. The finite calculations do not model arbitrary actions.
+sixteen distinct cyclic diagonal specializations, perturbation formulas and \(65{,}520\)
+pivot words of lengths four through fifteen. The program enforces an exact expected set of
+\(89\) distinct named negative controls, combining structural mutation tests (altering
+matrices, signs, diagonals or identities and rerunning) with arithmetic boundary checks.
+The bundle arguments, the topological comparisons and the transfer theorems are proved
+analytically above. The finite calculations do not model arbitrary actions.
 
 \section*{Author contributions and use of AI}
 
@@ -2526,6 +2560,11 @@ M.~Amann and L.~Zoller,
 L.~L.~Avramov, R.-O.~Buchweitz and S.~B.~Iyengar,
 \doi{10.1007/s00222-007-0041-6}{Class and rank of differential modules},
 \emph{Invent. Math.} \textbf{169} (2007), no.~1, 1--35.
+
+\bibitem{ABIM}
+L.~L.~Avramov, R.-O.~Buchweitz, S.~B.~Iyengar and C.~Miller,
+\doi{10.1016/j.aim.2009.10.009}{Homology of perfect complexes},
+\emph{Adv. Math.} \textbf{223} (2010), no.~5, 1731--1781.
 
 \bibitem{Carl83}
 G.~Carlsson,
