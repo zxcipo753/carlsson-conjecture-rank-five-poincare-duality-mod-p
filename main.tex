@@ -201,6 +201,7 @@ Poincar\'e duality algebra on \(H\).
 \end{mainthm}
 
 \begin{mainthm}[One parity and bounds without duality]\label{thm:D}
+The following bounds hold without duality.
 \begin{enumerate}
 \item In every characteristic different from two, without any multiplication,
 \(h\dim_k H\ge32|\dim_k M-\dim_k N|\). In particular \(h\ge32\) if \(H\) is concentrated in
@@ -214,7 +215,7 @@ Theorem~\ref{thm:table}, in particular \(b_{\F_p}(X)\ge22\) for \(p\ge17\).
 \end{mainthm}
 
 No symmetry of the original chain product is required in Theorem~\ref{thm:D}(ii). The unit need
-not span \(V^0\). If it exceeds one, the additional split lines make the rank count easier.
+not span \(V^0\). If \(\dim V^0>1\), the additional split lines make the rank count easier.
 
 For free actions we also give a direct derivation of the Loewy-length lower bound
 \(l\ge6\) in the present continuous-action framework (compare the classical cellular and
@@ -228,10 +229,22 @@ characteristic-two comparison with VandeBogert \cite{VB}.
 The rational linear bound \(2(r+1)\) for \(r\ge3\) appears in the work of Allday--Puppe and
 in Puppe's account \cite{APbounds,AP,Puppe}. Amann \cite[Theorem~A]{Am12} obtains
 \(2(r+\lfloor r/3\rfloor)\) in characteristic zero. Both expressions give \(12\) at \(r=5\).
+For almost free torus actions on finite CW complexes with formal homotopy quotient,
+Ustinovsky \cite[Corollary~2.5 of the arXiv text]{Ust} obtains the rational bound \(32\)
+in rank five. Formality lets him compute cohomology by the Koszul complex of equivariant
+cohomology. Theorem~\ref{thm:A} assumes duality on \(X\) and finite Borel cohomology,
+requires no formality and applies in characteristic zero and in characteristic \(p\ge7\).
+
 Amann--Zoller \cite{AZ} prove the exponential bound for almost free actions satisfying
 either of two variants of equivariant formality. The principal bundle in the homotopy-fiber
 statement matters here. The broader assertion for general torus fibrations has
 counterexamples \cite{Am20}.
+
+For elementary abelian groups, Yu \cite{Yu} proves the conjectured bound for free cellular
+actions on two-dimensional finite CW complexes at every prime and for free actions on
+closed three-manifolds at two. His first-homology estimates use the augmentation filtration
+and presentation deficiency. In rank five at odd primes, Theorem~\ref{thm:cover}(iii)
+requires only that the duality algebra have formal dimension \(D\le3\).
 
 For products of spheres, Hanke \cite{Hanke} proves the rank restriction when the prime is
 sufficiently large in terms of dimension. Heller--Stephan \cite{HS} develop a \(p\)-DG
@@ -3991,34 +4004,46 @@ essential. For a two-generator differential \(E_{12}\) the first column vanishes
 to that generator is not a chain map.
 \end{proof}
 
-\subsection{Two estimates for the error}
+\subsection{Two estimates for the error}\label{sec:errors}
 
-With the spectator coordinates restored, apply \eqref{eq:17} on Hom. For \(K\) twist leaves
-beside the map, the identical-coordinate counts are \(K=1+(p-2)n,\ B_*-b'=pn\), including the map
-letters. Common scalar leaves disappear from higher terms. Thus the weight gain is at least
-\(p-h_*-1\) for \(n>0\), just as for higher insertions in \eqref{eq:weight}. For \(n=0\) the
-differential is exterior composition.
+Write \(r=q_1+q_2-q_o\) for the ordinary index drop of a binary entry. Its
+\(\chi\)-drop is \(h_*r+\ell_1+\ell_2-\ell_o\), where the two input levels can
+contribute as much as \(2(h_*-1)\). We use the restored comparison only in one layer.
 
-Normalize the map to weight at least \(-(h_*-1)\) by boundaries. Below this threshold all terms
-raise ordinary index. The leading differential is that of the diagonal resolutions and the same
-generator lifting works on a tensor source (only the target must be exact at positive indices).
-Thus the scalar component \(\mu\) has nonnegative ordinary drop, and its Leibniz defect has
-\(\chi\)-drop at least \(p-2h_*\), hence ordinary drop at least
-\begin{equation}
-\left\lceil (p-3h_*+1)/h_*\right\rceil . \label{eq:restored}
+\smallskip\noindent\emph{Restored comparison, \(h_*=1\).}
+All levels are zero, so \(\chi=q\) and the weight of a map entry with \(b'\) letters is
+\(r+b'\). Apply \eqref{eq:17} on Hom. For \(K\) twist leaves beside the map, the
+identical-coordinate counts are \(K=1+(p-2)n,\ B_*-b'=pn\), counting the map letters
+in \(B_*\). Common scalar leaves disappear from higher terms. By \eqref{eq:normalized}
+each remaining twist leaf costs at least two. For \(n>0\) the gain is therefore at least
+\(2K-pn=2+(p-4)n\ge p-2\). Higher insertions in the common source have the same
+lower bound by \eqref{eq:weight}. For \(n=0\) the differential is exterior composition.
+
+If the least weight is negative, all entries of that weight raise ordinary index.
+Their sum is closed for the Hom differential of \(d_1\), the only term of gain one.
+Lift on tensor generators in increasing total index, using exactness of the target in
+positive indices. Subtracting the full transferred boundary of this primitive increases
+the least weight. After finitely many steps all weights are nonnegative.
+Thus the scalar \(\mu\) has \(r\ge0\), and the
+single-letter coefficient raises index by at most one. In the scalar equation ordinary
+composition gives the Leibniz defect, so the higher terms give
+\begin{equation}\label{eq:restored}
+ \operatorname{drop}\bigl(d\mu-\mu(d\otimes1+1\otimes d)\bigr)\ge p-2
+ \qquad(h_*=1).
 \end{equation}
-For \(h_*=1\) this is \(p-2\). A primitive for a unit homotopy has weight at least
-\(-\lambda_*\), so a higher scalar term on \(R_0\) is excluded when \(p-h_*-1>\lambda_*\). Then
-both restrictions act identically on homology. All restrictions commute with the entrywise
-transfer since the unit columns are strict. The transferred identity projects to identity since
-the homotopy kills it. These arguments give no general assertion about the entire fiber in the
-restored model.
+By Lemma~\ref{lem:transport} the unit restrictions remain homotopic to the identity.
+A unary primitive has weight at least \(-5\), so higher scalar terms on \(R_0\) vanish
+since \(p-2>5\). Both restrictions therefore act identically on homology. Restriction
+commutes with entrywise transfer by the strict unit columns, and the transferred identity
+projects to the identity since the homotopy kills it.
 
-For the cyclic comparison alone use ordinary index drop plus the number of letters. In a higher
+\smallskip\noindent\emph{Cyclic comparison, \(h_*\ge1\).}
+Under \eqref{eq:pairshift} use ordinary index drop plus the number of letters. In a higher
 term of the transferred Hom differential the three legs carry powers \(a_i\) summing to \(p-1\).
 Each contributes at least \(\lfloor a_i/h_*\rfloor\) ordinary drop, since \(\chi\) decreases
-strictly. Thus if the sum of these floors is at least three, losing the map letter still gives
-gain at least two. At negative least weight remove the scalar term first. Its leading equation is
+strictly. The sum of the floors is at least three since \(p-1>\lambda_*=6h_*-1\).
+Thus losing the map letter still gives gain at least two. At negative least weight remove
+the scalar term first. Its leading equation is
 that of the ordinary \(d_1\) Hom differential, so the lifting above removes it by a full
 transferred boundary. Next remove the letter term of the same weight. The only extra leading term
 could come from \(B_0\) applied to the scalar just removed. The indices are bounded so this
@@ -4028,7 +4053,7 @@ raising index by at most one. In particular the scalar error has drop at least
 \max(0,\lceil(p-1-3(h_*-1))/h_*\rceil)-1 . \label{eq:drop}
 \end{equation}
 
-This uses the sum of the floors of the three exponents divided by \(h_*\). On \(R_0\) the unit
+Indeed the three remainders modulo \(h_*\) sum to at most \(3(h_*-1)\). On \(R_0\) the unit
 homotopy has no higher contribution when \((h_*-1)+\lambda_*<p-1\), by the exponents on the two
 sides. For \(h_*=1,\ p\ge13\) the drop is greater than ten and the result is a full chain product
 with homology unit. For \(h_*=2,\ p=23\) it is nine.
@@ -4054,7 +4079,10 @@ comparison of Section~\ref{sec:layers} may replace \eqref{eq:pairshift}, in part
 \(t=2\).
 \end{lemma}
 \begin{proof}
-On the three legs a surviving monomial can expend at most eleven ordinary index steps. The input
+Use the cyclic normalization of Section~\ref{sec:errors} under \eqref{eq:pairshift}.
+For the restored alternative \(h_*=1\), \eqref{eq:restored} already kills the defect
+since \(p-2>10\). Both normalizations give the same index bounds on the map.
+On the three legs a surviving cyclic monomial can expend at most eleven ordinary index steps. The input
 index is at most ten and the letter map raises it by at most one. Thus the sum of the three
 exponents is at most \(11h_*+3(h_*-1)\). This excludes both the scalar error, with \(p-1\)
 shifts, and the bit-zero to bit-one output, with \(p-2\) shifts. The unary and pair comparisons
@@ -4073,7 +4101,7 @@ scalar product with cup by Section~\ref{sec:product}. In both ranges \(x_0\) is 
 equivalence. Composing with a polynomial inverse up to homotopy on both inputs and \(x_0\) on
 output gives the product on \(F_\alpha\).
 
-For restoration we justify the cyclic restriction of these comparisons and homotopies.
+For the one-layer restoration we justify the cyclic restriction of these comparisons and homotopies.
 
 Now specialize \(T_0=1\) and evaluate at \(\alpha=0\). The cyclic coordinate substitutes as
 \(z_1+z_2\), and all spectator translations are zero, even before setting target coordinates to
@@ -4122,8 +4150,10 @@ pairing, perfect on the minimal summand and inducing the top cup pairing at the 
 product on polynomial homology has a perfect top pairing.
 \end{lemma}
 \begin{proof}
-If \(H(A)=0\), use the one-layer conclusion with a top functional as below. Otherwise
-\(\lambda_*=11\) and \eqref{eq:reserve} holds since \(22-u\ge11\). The unit calculation uses
+If \(H(A)=0\), the image layer is zero. Use Lemma~\ref{lem:vertex} with one layer
+and a top functional as below.
+Otherwise use the cyclic comparison \eqref{eq:drop} with \(h_*=2\).
+Here \(\lambda_*=11\) and \eqref{eq:reserve} holds since \(22-u\ge11\). The unit calculation uses
 \(1+11<22\). Each triple of exponents summing to \(22\) has sum of integer halves at least ten,
 giving drop nine after the possible increase of one. In particular the error lands in \(R_0\oplus
 R_1\).
@@ -4287,8 +4317,9 @@ With duality, \(p=23,\ m=14,\ D\) even, suppose \eqref{eq:descent} and \eqref{eq
 \(H(A)^2=0\) and \(u\le10\). Then these data are impossible.
 \end{proposition}
 \begin{proof}
-For zero action on homology Lemma~\ref{lem:vertex} gives a full product and \eqref{eq:descent}
-reduces the assertion to Theorem~\ref{thm:C}. Otherwise use Lemma~\ref{lem:lasttrace}. Here
+For zero action on homology Lemma~\ref{lem:vertex} with one layer gives a full product and
+\eqref{eq:descent} reduces the assertion to Theorem~\ref{thm:C}. Otherwise use the two-layer
+cyclic pairing of Lemma~\ref{lem:lasttrace}. Here
 \(u+\lambda_*\le21<22\), so \(x_0\) identifies the minimal module with \(F_\alpha\). The original
 top pairing is a perfect chain form by Section~\ref{sec:product}. We distinguish it from the
 transported kernel operation \(M_R\). The latter is used for the trace.
@@ -4809,21 +4840,24 @@ We have \(m\ge8\). If \(m=8\) then \(x=4,\ y=2\), with just the two mandatory li
 Lemma~\ref{lem:plane} forces odd top degree and a unique top. The extreme lines then give
 \(H(A)=0\). For \(p\ge11\), \(u\le5\) and \eqref{eq:reserve} holds for one layer. At eleven we
 allow equality \(u+5=p-1\). Even without an ordinary comparison the same rank count forces a
-plane on the new minimal summand. Use the plane case of spectator restoration. The error has drop
-at least nine and the unit restriction is the identity on homology since \(p-2>5\). The
+plane on the new minimal summand. Use the one-layer plane case of spectator restoration.
+By \eqref{eq:restored} the error has drop at least \(p-2\ge9\), and the unit restrictions
+act identically on homology since \(p-2>5\). The
 last-column pairing of Section~\ref{sec:partial} contradicts the plane. This gives \(18\).
 
 At \(p=13,\ m=9\) the top degree is odd. If \(t=2\), the equality case of
 Proposition~\ref{prop:tests} has \(u=6,\ L\le11,\ 2m-3+u=21<24\). The action on homology is zero.
-With one layer the error has drop at least eleven, and the unit condition on homology suffices
-for Corollary~\ref{cor:twentytwo}. If \(t\ge3\), then \(u\le5\) and test II applies, since
+The cyclic estimate \eqref{eq:drop} with one layer gives drop at least eleven, and the unit
+condition on homology suffices for Corollary~\ref{cor:twentytwo}. If \(t\ge3\), then
+\(u\le5\) and test II applies, since
 \(17+5<24\). Each exponent in the error is positive, so the top coefficient is a chain pairing
 with the prescribed unit value when the top is unique. This excludes \(y=2\), since that case
 would force uniqueness. Hence \(a=5,\ b=4\), excluded by the first row of \eqref{eq:ranges}. This
 proves \(20\).
 
-For \(p\ge17,\ m=9,10\), test II holds even at \(t=2\), since \(u\le7\) and \(19+7<32\). There
-one layer again suffices. For \(t\ge3,\ m=9\) we have \(3u\le15<p-1\), so there is no error at
+For \(p\ge17,\ m=9,10\), test II holds even at \(t=2\), since \(u\le7\) and \(19+7<32\).
+At that cut \(H(A)=0\), so \eqref{eq:drop} again gives a full product in one layer.
+For \(t\ge3,\ m=9\) we have \(3u\le15<p-1\), so there is no error at
 all. At \(m=10\) we have \(u\le6\). As at thirteen \(y=2\) is impossible. Thus \(a\ge5,\ b\ge4\)
 in odd top degree, and \(a,b\ge5\) in even top degree. These are the next three rows of
 \eqref{eq:ranges}. The estimates persist at larger primes, since the minimum exponent increases,
@@ -4833,8 +4867,10 @@ Theorem~\ref{thm:D}(iii).
 \subsection{Duality from twenty-nine onward}
 
 By \eqref{eq:rectangle} we have \(L\le23\), so \eqref{eq:descent} and test I hold for \(p\ge29\).
-For example \(2p-3>29\) and \(\max(46,43)<56\). If \(H(A)^2=0\), take at most two layers. The
-three bounds in \eqref{eq:ceilings} are at most \(23,22,25\) since \(u\le12\). The resulting full
+For example \(2p-3>29\) and \(\max(46,43)<56\). If \(H(A)^2=0\), use the cyclic
+comparison \eqref{eq:pairshift} with at most two layers. The drop in \eqref{eq:drop} is
+at least twelve. For the fiber identification in Lemma~\ref{lem:vertex} the three bounds
+in \eqref{eq:ceilings} are at most \(23,22,25\) since \(u\le12\). The resulting full
 product with prescribed fiber descends to \(S\) by \eqref{eq:descent}, contradicting
 Theorem~\ref{thm:C}. Otherwise \(t\ge4\) and \(u\le m-5\). For \(m\le14\) we have \(3u\le27<p-1\)
 and can again descend the full product.
@@ -4855,7 +4891,7 @@ Proposition~\ref{prop:odd} forces \(b\ge12\), a contradiction.
 Assume duality. Consider \(m=11\) from \(17\) onward and \(m=12\) from \(19\) onward. At \(t=2\),
 the borderline data \((u,L_{\max},2m-3+u)\) are \((8,15,27)\) at \((17,11)\) and \((9,17,30)\) at
 \((19,12)\). Thus the equality test applies, and test II works at larger primes. We have
-\eqref{eq:descent}. One layer and Lemma~\ref{lem:vertex} yield the full fiber product, impossible
+\eqref{eq:descent}. The one-layer cyclic case of Lemma~\ref{lem:vertex} yields the full fiber product, impossible
 by Theorem~\ref{thm:C}. For \(t\ge3\) use test II with \(u\le7,8\), respectively. The perfect
 chain pairing rules out odd \(D\), which needs \(a\ge5,\ b\ge8\). The only even possibility has
 \(m=12,\ a=b=6\) and is the fifth row of \eqref{eq:ranges}.
@@ -4878,8 +4914,9 @@ multiplied by \(p\). The same holds for \(N=H_U^2(T)[2p]\) by \eqref{eq:6}, sinc
 flat and inverting \(t_i\) inverts \(\alpha_i\) upstairs. Here and below the base ring upstairs
 is \(S_\alpha\).
 
-For a nonzero square-zero action on homology use Lemma~\ref{lem:lasttrace}, and for zero action
-use Lemma~\ref{lem:vertex} with one layer. In the full-product case the perfect pairing on
+Under \eqref{eq:pairshift}, a nonzero square-zero action on homology gives the cyclic
+pairing of Lemma~\ref{lem:lasttrace}, and zero action allows Lemma~\ref{lem:vertex} with
+one layer. Whenever we have a full product with the prescribed fiber, the perfect pairing on
 homology follows by applying \eqref{eq:residue} to the perfect adjoint and multiplication by each
 cycle. In either case we have a minimal module with the prescribed labels and perfect chain
 pairing, and a symmetric product on its polynomial homology with perfect top pairing. In the
@@ -4915,7 +4952,8 @@ For \(m=13\), \(D\) is odd and test II holds with \(u\le10\). The chain pairing 
 b=8\). The extreme lines leave rank three, so \(H(A)^2=0\) and Lemma~\ref{lem:onearrow} applies.
 
 For \(m=14\), \(L\le21\) gives \eqref{eq:descent}. At \(t=2\) the equality test has \(u=11,\
-2m-3+u=36<44\). Use one layer, Lemma~\ref{lem:vertex} and Theorem~\ref{thm:C}. Otherwise test II
+2m-3+u=36<44\). Use the one-layer cyclic case of Lemma~\ref{lem:vertex} and
+Theorem~\ref{thm:C}. Otherwise test II
 holds with \(u\le10\). In even formal dimension \(a=b=7\). At \(t=3\), \(H(A)^2=0\) and
 Proposition~\ref{prop:evenlayers} applies. For larger \(t\) use the last row of \eqref{eq:ranges}
 and the cokernel argument of Section~\ref{sec:partial}.
@@ -4956,10 +4994,12 @@ Lemma~\ref{lem:onearrow} finishes the argument.
 \subsection{Total thirty at twenty-three}
 
 Here \(m=15\) and \(D\) is odd. First \(a=4\) would give an even plane, so \(H(A)=0\). Since
-\(u+5\le17<22\), the polynomial equivalence preserves the plane. Restoring the spectators gives a
-full product with unit on homology and contradicts Lemma~\ref{lem:plane}. For every split at
-\(t=2\), the other one-layer restoration and Lemma~\ref{lem:vertex} apply since \(11<21\). Thus
-Lemma~\ref{lem:onearrow} again gives a contradiction.
+\(u+5\le17<22\), the polynomial equivalence preserves the plane. The one-layer plane
+restoration gives drop at least \(21\) by \eqref{eq:restored}, hence a full product with
+unit on homology, contradicting Lemma~\ref{lem:plane}. For every split at \(t=2\),
+the other one-layer restoration and Lemma~\ref{lem:vertex} apply since \(11<21\).
+Averaging with the signed opposite preserves the fiber cup, so the full-product
+alternative of Lemma~\ref{lem:onearrow} gives a contradiction.
 
 Suppose \(t=3\). Then \(u=11,\ H(A)^2=0\). For \(b=4\) use Lemma~\ref{lem:retained}, in
 particular its determinant calculation. When \(\min(a,b)=5\) the two long paths were excluded at
@@ -4974,10 +5014,11 @@ last total at \(23\).
 
 \subsection{Total twenty-four at seventeen}
 
-Now \(m=12\). At \(t=2\) use the one-layer restoration with \(9+5<16,\ 11<15\). The full product
+Now \(m=12\). At \(t=2\) use the one-layer restoration in Lemma~\ref{lem:vertex}
+with \(9+5<16,\ 11<15\). The full product
 would give \(a\ge5,\ b\ge8\) in odd formal dimension. In even formal dimension \(a=b=6\), leaving
 \(x=5\) in contradiction to the trace. At any cut \(a=4\) gives an even plane and is excluded by
-the same polynomial equivalence and the plane restoration.
+the same polynomial equivalence and the one-layer plane restoration \eqref{eq:restored}.
 
 For \(t=3\) use Lemma~\ref{lem:retained}. For \(t\ge4\), test II applies with \(u\le7,\
 23+7<32\). In both cases \(D\) must be even since \(a\ge5\) leaves at most seven odd directions.
@@ -4994,16 +5035,18 @@ t\in\{3,4\}\). At \(19\) it must also satisfy
 \]
 \end{proposition}
 \begin{proof}
-At either prime \(m=13\) forces odd top degree. The one-layer restoration at \(t=2\) has \(u=10,\
-u+5<p-1,\ 11<p-2\). The full product would give \(a\ge5,\ b\ge8\), hence \(b=8\), impossible by
-the fifth exterior argument. A plane when \(a=4\) is excluded at any cut by the plane restoration
-with the same upper bound on \(u\).
+At either prime \(m=13\) forces odd top degree. At \(t=2\) the one-layer restoration
+in Lemma~\ref{lem:vertex} applies since \(u=10,\ u+5<p-1,\ 11<p-2\).
+The full product would give \(a\ge5,\ b\ge8\), hence \(b=8\), impossible by
+the fifth exterior argument. At any cut \(a=4\) gives a plane and \(H(A)=0\).
+The one-layer plane restoration \eqref{eq:restored} excludes it with the same upper bound on \(u\).
 
 At nineteen use test II for \(t\ge4\), since \(u\le8,\ 25+8<36\), and Lemma~\ref{lem:retained}
 for \(t=3\). In both cases \(a=5,\ b=8\), and \(T\) itself is symplectic. The prefix consisting
 of the unit gives \(t\le a-1=4\). The two long paths at \(t=3\) were excluded in
 Section~\ref{sec:cancel}, so we have \eqref{eq:binary}. The rank-three even remainder gives
-\(H(A)^2=0\). If \(H(A)=0\), one layer with \(9+5<18,\ 11<17\) gives a full fiber product, again
+\(H(A)^2=0\). If \(H(A)=0\), the one-layer cyclic case of Lemma~\ref{lem:vertex}
+with \(9+5<18,\ 11<17\) gives a full fiber product, again
 impossible in rank eight. If \(A^6 T=0\), then \(A^6 Z=0\) and \(A^{13}=0\).
 Lemma~\ref{lem:cancel} with \(r=6,\ w=13\) gives the same contradiction.
 
@@ -5092,7 +5135,14 @@ It will remove the lowest formal dimensions from the only exceptional case in th
 
 \subsection{The first two boundaries}
 
-Here we use no covering-class condition. Take a bounded minimal free model over \(Q\) by
+Yu \cite[Theorem~3.1]{Yu} uses successive quotients of the augmentation ideal to
+bound the first Betti number of a finite-index normal subgroup in terms of a presentation
+of the ambient group. For Theorem~\ref{thm:cover}(iii) we instead count relations modulo
+\(J^2\) in the first kernel of a minimal complex. Duality of formal dimension \(D\le3\)
+controls the next free rank. This requires no geometric dimension bound, presentation
+hypothesis or condition on covering classes.
+
+Take a bounded minimal free model over \(Q\) by
 Lemma~\ref{lem:perfect}, dualize to a homological complex using inversion, and write its ranks as
 \(n_i\). Its first and last nonzero terms are in degrees zero and \(D\), since the first term has
 nonzero quotient modulo the augmentation ideal \(J\), and the last contains its socle in the
@@ -5143,8 +5193,22 @@ Here are the details of the edge and product used in this assertion. Use the bar
 tuples of group elements with the alternating deletion boundary, normalized by adjacent
 repetitions. It resolves \(k\) by insertion of the identity on the underlying augmented vector
 spaces. Its equivariant front-back diagonal gives the product on group cochains with values in
-\(C\), with the tensor signs of Section~\ref{sec:dual}. The first-quadrant filtration by group
-degree gives
+\(C\). To pass from the internal Hom convention of Section~\ref{sec:dual} to the
+group-first convention, multiply a cochain of group degree \(a\) and coefficient degree
+\(b\) by
+\[
+ \varepsilon(a,b)=(-1)^{a(a+1)/2+ab}.
+\]
+Indeed the ratios on increasing \(a\) and \(b\) by one are respectively
+\((-1)^{a+b+1}\) and \((-1)^a\). Thus \(d_C f-(-1)^{a+b}f\partial_{\rm bar}\)
+becomes \(d_G f+(-1)^a d_C f\), with the unsigned \(d_G f=f\partial_{\rm bar}\).
+For a second cochain of bidegree \((a',b')\) the tensor evaluation sign becomes
+\[
+ (-1)^{a(a'+b')}\,
+ \frac{\varepsilon(a+a',b+b')}{\varepsilon(a,b)\varepsilon(a',b')}
+ =(-1)^{ba'} .
+\]
+The first-quadrant filtration by group degree gives
 \[
  E_2^{a,b}=H^a(G;H^b(X;k))\Longrightarrow H^{a+b}(X/G;k)
 \]
@@ -5489,38 +5553,45 @@ has sum \(18\) and allows drop \(3+3+2-1=7\). At \(13,\ m=10,\ t=3\) the bound \
 
 \subsection{Finite calculations}
 
-The companion program \texttt{verify\_carlsson\_rank5\_pd.py} uses integers and finite fields. It
-computes Smith factors and modular ranks for symplectic contraction, tests the signed square, and
-expands \eqref{eq:33} for a generic three-form. It checks the cup and trace signs, determinant
-insertions, four-forms, polynomial homotopies, shuffles, perturbation formulas and cyclic
-diagonal identities. The additional calculations include the divisor and curvature rank
-alternatives, the two-bit and Frobenius formulas, comparison ranges, retained letter, transport
-on kernels, the symmetric plane and skew quotient, the dimension estimate and both covering
-counts.
+The companion program \texttt{verify\_carlsson\_rank5\_pd.py} computes integral Gram
+determinants for symplectic contraction and checks the degree-six Smith invariants and
+modular ranks. In rank eight the degree-five contraction \(C\) has
+\(|\det C|=256\), so \(\det(C^{\mathsf t}C)=65536\). The program expands
+\eqref{eq:33} for a generic three-form and checks signs for cup trees, determinant
+insertions, shuffles and bar cochains. It tests cyclic cone, bit and telescoping
+identities, enumerates covering incidence profiles and checks length and exponent bounds
+for the comparisons. These include the one-layer weight gain in \eqref{eq:restored}
+and the sum of three integer parts in \eqref{eq:drop}.
 
-The two routes to the canonical record use common regression tests and compare exact data,
-including the pivot counts, power bounds and cancellation coefficients. The counts below include
-all flag lengths from four through fifteen. The digest is for the canonical JSON, excluding the
-printed summary. Each named negative control must give the designated rejection. The checks
-concern finite identities and examples. The bundle arguments, the comparison of resolutions and
-the deductions for arbitrary actions are proved in the text.
+The paper proves the height estimate for the flat-block divisor, the splitting of the
+rank-two bundle, \(\det J=1\) and convergence of the homotopies analytically.
+The printed Betti rows are regression checks conditional on the analytic exclusions.
+
+The two calculation routes share finite model tests. They compare canonical data
+including cut counts, exponents and cancellation coefficients. The flag count covers
+lengths four through fifteen. Structural tests supply inadmissible data, and perturbation
+tests alter a formula, coefficient or matrix. Both require a specific rejection from
+the corresponding validator. The separate regression guards test predicates directly.
+The digest covers the canonical JSON, excluding the printed summary.
 
 \begin{center}
 \begin{minipage}{.96\linewidth}
 \fontsize{8.7}{10.5}\selectfont
 \begin{verbatim}
 Rank five | exact finite checks
+Betti rows | regression checks conditional on the analytic exclusions
 p             3  5  7 11 13 17 19 23 29 31 37+
 PD           10 14 16 18 20 26 26 32 32 32 32
 General      10 14 16 18 20 22 22 22 22 22 22
 Cup trees 32040 | determinant insertions 25920 | shuffle paths 923
 Flags 65520 (32768 of length 15) | comparison envelopes 42
 Koszul strands 729 | bit relations 9216 | weight tests 6530
-Covering profiles 162 | degree-five determinant 65536
+Covering profiles 162 | degree-five Gram determinant 65536
 Kernel telescopes (17,19,23) 13 15 17
-Distinct named semantic negative controls 251
-Canonical JSON bytes 14240
-Canonical JSON SHA-256 b432afea5c07279a97c0d593a39b4a2064a312d3591f5438c6250ede0d1ac7b9
+Named rejections | structural 29 | perturbations 10
+Named regression guards 102
+Canonical JSON bytes 11242
+Canonical JSON SHA-256 29065e41c4f2dd58a5b6e5c212b2d9f32784fa170095c3c5511ba5db10e56d2c
 PASS
 \end{verbatim}
 \end{minipage}
@@ -5678,6 +5749,12 @@ H.~R\"uping and M.~Stephan,
 \doi{10.1016/j.jpaa.2022.107023}{Multiplicativity and nonrealizable equivariant chain complexes},
 \emph{J. Pure Appl. Algebra} \textbf{226} (2022), no.~8, 107023.
 
+\bibitem{Ust}
+Y.~Ustinovsky,
+On almost free torus actions and Horrocks conjecture,
+\emph{Dal'nevost. Mat. Zh.} \textbf{12} (2012), no.~1, 98--107.
+\href{https://arxiv.org/abs/1203.3685}{arXiv:1203.3685}.
+
 \bibitem{VB}
 K.~VandeBogert,
 Carlsson's conjecture and the generalized total rank conjecture in characteristic two,
@@ -5692,6 +5769,12 @@ M.~E.~Walker,
 J.~E.~West,
 \doi{10.2307/1971155}{Mapping Hilbert cube manifolds to ANR's: A solution of a conjecture of Borsuk},
 \emph{Ann. of Math.} (2) \textbf{106} (1977), no.~1, 1--18.
+
+\bibitem{Yu}
+L.~Yu,
+On free \(\mathbb Z_p\)-torus actions in dimension two and three,
+\emph{Sci. China Math.} \textbf{62} (2019), no.~2, 391--410.
+\href{https://arxiv.org/abs/1210.4068}{arXiv:1210.4068}.
 
 \end{thebibliography}
 \end{document}

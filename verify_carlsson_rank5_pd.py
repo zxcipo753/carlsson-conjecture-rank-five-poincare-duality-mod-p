@@ -1,8 +1,10 @@
 """Exact finite calculations for rank five. Python 3.8 or later.
 
-The two routes share the regression suite for the polynomial and topological
-models. They compute the cut, coefficient, matrix and incidence data by
-separate reductions. A negative test passes only on its prescribed rejection.
+The two routes share finite model checks. Several cut, coefficient, matrix
+and incidence calculations use different reductions. The Betti rows encode
+the analytic exclusions in the paper. Named regression guards test predicates
+directly. Structural and perturbation tests run validators on invalid inputs
+or altered formulas and matrices and require the specified diagnostic.
 """
 import hashlib
 import itertools
@@ -33,7 +35,7 @@ def digest(value):
     return hashlib.sha256(canonical(value)).hexdigest()
 
 
-rejections = set()
+regression_guards = set()
 calculations = []
 
 
@@ -41,15 +43,11 @@ def record(*values):
     calculations.append(values)
 
 
-def reject(name, valid):
-    require(name not in rejections, "duplicate negative control")
-    try:
-        require(valid, name)
-    except Rejected as error:
-        require(type(error) is Rejected and error.args == (name,), "wrong mathematical diagnostic")
-        rejections.add(name)
-        return
-    raise Rejected("survived: " + name)
+def reject(name, claim):
+    """Guard against a false claim, including arithmetic boundary cases."""
+    require(name not in regression_guards, "duplicate regression guard")
+    require(not claim, name)
+    regression_guards.add(name)
 
 
 def prime(n):
@@ -347,7 +345,6 @@ def alternation():
                   "span of three coefficients")
     reject("wrong-block-sign", sum(positions) == positions[3] - positions[4] + positions[5])
     reject("self-loop-counted", sum(positions) == factorial(6))
-    reject("inserted-frame-projected-in-top-degree", 4 in (1, 2, 3))
     require(count == 32040, "binary tree count")
     record("cup trees", count, "signed trace", positions, "shuffles", shuffles)
 
@@ -383,10 +380,9 @@ def geometry():
                     for b in pairs] for a in pairs]
             require(rank(mat, p) == 6 * int(any(coeff)), "four-form rank")
     reject("dependent-primitives", rank(images[:-1] + [images[0]], 7) == 10)
-    reject("too-small-radical", 10 - 6 <= 3)
-    reject("rank-seven-fits", 11 - (14 - 11) <= 6)
-    reject("off-diagonal-determinant-trace", int(1 == 2) == 1)
-    reject("same-index-unit-isolation", len(set((1, 2, 1))) == 3)
+    pair_rank = rank(images, 7)
+    reject("too-small-radical", pair_rank - rank(mat, 7) <= 3)
+    reject("rank-seven-fits", 2 * (1 + pair_rank) - 14 <= rank(mat, 7))
     require(insertions == 25920, "determinant insertion count")
     record("Cech supports 32, determinant insertions 25920, four-forms", 243 * len(FIELDS))
 
@@ -430,9 +426,9 @@ def involutions():
             euler.append(chi)
         kos = sum(comb(5, j) * (-1) ** j * (-1) ** j for j in range(6))
         require((euler[0] - euler[1]) * kos == 32 * (3 - 1), "integral eigen Euler")
-    reject("field-trace-lift", (32 * 7) % 7 == 32 * 7)
-    reject("equal-eigenspaces-in-char-two", (1 - (-1)) % 2)
-    reject("unsigned-interchange-odd-square", (-1) ** (3 * 3) == 1)
+    reject("field-trace-lift", kos * (euler[0] - euler[1]) % 7 == kos * (euler[0] - euler[1]))
+    odd_square = pairs.index((3, 3))
+    reject("unsigned-interchange-odd-square", swap[odd_square][odd_square] == 1)
     reject("forget-exterior-negation", sum((-1) ** j * comb(5, j) for j in range(6)) == 32)
     # Two Koszul copies and a triple contraction, even cohomology but smaller fiber.
     cols = [u & ~7 for u in range(32) if u & 7 == 7]
@@ -507,7 +503,6 @@ def pd_models():
         bad[-1] = [0] * N
         reject("singular-PD-degree-%d" % n, rank(bad, 7) == N)
     reject("wrong-Koszul-sign", diff(3, 1)[1] == 1)
-    reject("wrong-residue-degree", 6 + 10 * 2 == 1 + 4 * 5)
     reject("nonalternating-odd-fiber", mult(1, 1)[1] != 0)
     # The acyclic pair k -> k has cochain degree shift one.
     pair_dims = [1, 1]
@@ -691,9 +686,6 @@ def cyclic():
             seen_pairs.add((p, jump))
             diagonal(p, jump)
     require(len(seen_pairs) == 2 * len(CYCLIC_FIELDS), "distinct diagonal pairs")
-    reject("untruncated-norm", 1 + (7 - 2) >= 7)
-    reject("even-prime-log-square", 2 - 2 > 0)
-    reject("wrong-translation-weight", 2 == 41)
     reject("degree-29-power-survives", comb(29, 14) % 29 != 0)
     reject("degree-28-power-vanishes", comb(28, 14) % 29 == 0)
     reject("degree-23-log-shifts-vanish", log_terms(23)[11, 12] == 0)
@@ -751,25 +743,10 @@ def paths():
     # Verify possible arithmetic failures without inferring nonzero maps.
     allowed = [(a, b, c) for a, b, c in product(range(14), repeat=3) if 1 + a + b + c == 37]
     require((12, 12, 12) in allowed, "37 permitted")
-    reject("automatic-37-single-letter-exclusion", not allowed)
-    reject("arity-p-counted-as-zero", (37 - 2) % (37 - 2) != 0)
-    reject("short-transfer-at-83", 3 * 30 - 2 < 83)
-    reject("composite-transfer-at-139", 2 + 5 * 29 < 139)
-    reject("three-input-bound-at-113", 1 + 4 * 29 < 113)
-    reject("two-mixed-pair-steps-at-41", 2 * (41 - 1) <= 58)
-    reject("single-mixed-cost-at-41", 2 * 41 + 2 * (41 - 15) <= 117)
-    reject("two-letter-path-budget-at-41", 2 * 41 - 3 <= 72)
-    reject("three-active-coordinates-at-41", 2 + 3 * (41 - 2) <= 88)
-    reject("pair-n-two-at-41", 1 + 2 * (41 - 2) <= 58)
-    reject("positive-bottom-loss-at-41", 41 - 1 <= 28)
-    reject("strict-Loewy-saving-from-PD", sum([1] * 30) < 30)
-    reject("free-parity-imbalance", 15 == 16)
     reject("odd-skew-form-nondegenerate", det([[0, 1, 2], [-1, 0, 1], [-2, -1, 0]]) != 0)
-    reject("single-mixed-cost-at-37", 2 * 37 + 2 * (37 - 15) <= 117)
-    reject("two-letter-path-budget-at-37", 2 * 37 - 3 <= 68)
-    reject("loss-37-from-bottom", 37 - 1 <= 2 * 14)
-    reject("bound-37-applied-at-31", 2 * 31 - 3 > 68)
-    reject("sixth-power-kills-eleven-block", 6 >= 11)
+    require(min(p for p in PRIMES if 2 * p - 3 > max(x for x, _ in bounds)) == 37,
+            "first prime beyond the two-letter budget")
+    reject("sixth-power-kills-eleven-block", not rank(power(chain(11), 6, 31), 31))
     # Jordan powers, nilpotence and the actual consecutive edge product.
     for p in (37, 41, 97):
         v = [0] * 14 + [1]
@@ -806,7 +783,6 @@ def endpoint():
     reject("endpoint-no-defect-on-all-inputs", defect(12, 12) == -1)
     reject("endpoint-output-in-top", defect(12, 12) == 12)
     reject("permit-thirteen-cycle-kernel", power(12, 12) == -1)
-    reject("parity-word-one-deletion", 6 - 2 <= 2)
     reject("endpoint-31-equal-powers", len(triples[31]) == 1)
     record("surviving exponent triples (31,37,41)", [len(triples[p]) for p in triples],
           "37:", triples[37])
@@ -853,8 +829,6 @@ def shuffle_tests():
                     split[a, b] += s * c * (-1) ** (j * (m - i))
         require(compact(ds) == compact(sd), "shuffle boundary")
         require(compact(cut) == compact(split), "shuffle cuts")
-    reject("unsigned-shuffle-middle", (-1) ** (1 * (3 - 2)) == 1)
-    reject("torsion-orbit-contraction-unit", 5 % 5 != 0)
     require(nr == 923, "shuffle path count")
     record("shuffle boundaries and cut signs", nr, "paths")
 
@@ -918,13 +892,13 @@ def without_duality():
         require(1 + 3 * 6 < p, "non-PD ordinary bound")
         require(2 * p - 3 - 17 + p - 2 > 34, "non-PD mixed lower")
         require(max(8 + 15 + 15, 8 + 8 + 17) < 2 * p - 3, "non-PD double lower")
-    reject("non-PD-same-cost-at-19", 2 * 19 + 2 * (19 - 2 - 8) > 69)
-    reject("length-test-at-13", 3 * 6 - 2 < 13)
+    require(min(p for p in PRIMES if 2 * p + 2 * (p - 2 - 8) > 69) == 23,
+            "first prime beyond the non-PD mixed cost")
     record("non-PD comparison: h<20, p>=23, mixed cost >=72>69 and double length >=43>38")
 
 
 def endpoint_matrices():
-    # Two input slots of (31b) in a fixed parity with unit shift coefficients.
+    # Two input slots of (36) in a fixed parity with unit shift coefficients.
     # Binomial expansion of the pair action on basis vectors is checked
     # against the dynamic recurrence, including the boundary of the shifts.
     for p in (31, 37, 41):
@@ -943,7 +917,7 @@ def endpoint_matrices():
     # For a nilpotent on a space of dimension <=11, test the largest
     # Jordan block. The endpoint output lies strictly below its top row.
     for size in range(1, 12):
-        require(max(0, size - 12) == 0, "nilpotence on kernel")
+        require(not any(map(any, power(chain(size), 12, 37))), "nilpotence on kernel")
     reject("endpoint-binomial-cancellation", comb(24, 12) % 37 == 0)
     record("two-input powers: recurrence through 30, 36, 40")
 
@@ -1144,7 +1118,6 @@ def koszul_cube():
             require(not apply(d, d(sub)) and not apply(h, h(sub)), "strand squares")
             checks += 1
     require(checks == 3 ** 6, "Koszul support count")
-    reject("missing-earlier-projections", 2 * checks == checks)
     reject("flip-last-contraction-sign", letter(5, tuple(range(6)), False, False)[1] == 1)
     # The cochain Koszul HPL signs also force the two transferred squares.
     for n, target in ((2, 2), (3, 4)):
@@ -1229,6 +1202,19 @@ def potential(p):
     return len(left)
 
 
+def check_quotient(q, a, target):
+    # Every residual pair has nonnegative entries summing to q-a. In
+    # particular the zero residual has a constant term and a negative one
+    # has no term. Predecessor tests alone cannot distinguish these cases.
+    expected = {(i, j) for i in range(q + 1) for j in range(q + 1) if i + j + a == q}
+    require(target == expected, "residual quotient support")
+    prev = {(i, q - a - 1 - i) for i in range(q - a)}
+    for side in range(2):
+        got = {(i - int(side == 0), j - int(side == 1))
+               for i, j in target if (i, j)[side]}
+        require(got == prev, "residual quotient split")
+
+
 def quotients():
     # Coefficients of (T_j + alpha_j^p T_0)^b for all columns separately.
     # The two possible predecessors are checked also at zero and negative cuts.
@@ -1243,18 +1229,13 @@ def quotients():
                 require(take * p + (n - take) * p == n * p, "translation weight")
         for q, a in product(range(7), repeat=2):
             target = {(i, q - a - i) for i in range(q - a + 1)}
-            prev = {(i, q - a - 1 - i) for i in range(q - a)}
-            for side in range(2):
-                got = {(i - int(side == 0), j - int(side == 1))
-                       for i, j in target if (i, j)[side]}
-                require(got == prev, "residual quotient split")
+            check_quotient(q, a, target)
             count += 1
     for mask, other in product(range(64), repeat=2):
         sh = sum(x > y for x in bits(mask) for y in bits(other))
         interleaved = [i + offset for i in range(6) for offset, m in ((0, mask), (6, other))
                        if (m >> i) & 1]
         require(sign(interleaved) == (-1) ** sh, "tensor ordering of six cuts")
-    reject("negative-quotient-as-zero", bool(range(0)))
     record("Frobenius coefficients", sum(potential(p) for p in CYCLIC_FIELDS),
           "quotient splits", count, "bit shuffles", 64 ** 2)
 
@@ -1306,8 +1287,6 @@ def flag_bounds():
     require(words == 65520, "flag word count")
     require([summary[i] for i in range(8)] == [16, 196, 1080, 3500, 7280, 9828, 8008, 2860],
           "distribution of fifteen-letter words")
-    reject("three-mismatches-force-cap-ten", 15 - 3 - 1 <= 10)
-    reject("four-mismatches-allow-eleven", 15 - 4 - 1 >= 11)
     # Run counts give the two subsequence bounds by deletion.
     for m in range(6, 16):
         # Direct cut characterization: use runs and positive run lengths.
@@ -1411,16 +1390,30 @@ def curvature_tests():
              w[:3] == (0, 1, 1) and w[-3:] == (1, 1, 0)]
     require(lists == [(0, 1, 1, 0, 0, 1, 1, 0)], "balanced endpoint pattern")
     reject("middle-gap-kills-square", count[0] == 0)
-    reject("rank-one-removes-four-classes", 4 - 2 * 1 <= 0)
     # A homogeneous unit column need not give a projection onto the unit.
     d = [[0, 1], [0, 0]]
     require(mm(d, [[1], [0]], 7) == [[0], [0]], "unit cycle")
     reject("discard-unrestricted-homotopy", mm([[1, 0]], d, 7) == [[0, 0]])
-    reject("nontrivial-unit-homology-action", rank([[0]], 7) == rank([[1]], 7))
     record("Jordan and Smith arithmetic, curved and full-string pairs, ternary counts", count)
 
 
+def bar_sign(a, b):
+    return parity_sign(a * (a + 1) // 2 + a * b)
+
+
+def check_bar_signs(epsilon):
+    # The exponents are periodic modulo four in each bidegree.
+    for a, b in product(range(4), repeat=2):
+        s = epsilon(a, b)
+        require(parity_sign(a + b + 1) * epsilon(a + 1, b) == s, "bar differential")
+        require(epsilon(a, b + 1) == parity_sign(a) * s, "coefficient differential")
+        for c, d in product(range(4), repeat=2):
+            require(parity_sign(a * (c + d)) * epsilon(a + c, b + d) ==
+                    parity_sign(b * c) * s * epsilon(c, d), "bar interchange")
+
+
 def cartan():
+    check_bar_signs(bar_sign)
     for p in CYCLIC_FIELDS:
         def carry(x, y):
             return (x + y) // p
@@ -1447,8 +1440,6 @@ def cartan():
     require(1 + comb(5, 2) + comb(5, 4) == 16 == 5 + 10 + 1, "exterior budget")
     reject("cyclic-invariants-equal-invariants-mod-norm", rank(shift(5, 4), 5) == 0)
     reject("Bockstein-carry-is-boundary", sum(carry(i, 1) for i in range(p)) % p == 0)
-    reject("count-ten-pairs-as-six", comb(5, 2) == 6)
-    reject("whole-exterior-detected-by-pairs-only", 1 + 5 + 10 >= 32)
     record("Cartan, carry, cyclic norm and exterior contractions at", len(CYCLIC_FIELDS), "primes")
 
 
@@ -1508,7 +1499,7 @@ def layer_tests():
             require(low == a // h, "minimum resolution drop")
         costs = [sum(t) for t in product(range(l + 1), repeat=3)
                  if sum(x // h for x in t) <= 11]
-        require(max(costs) == 11 * h + 3 * (h - 1), "three legs at two levels")
+        require(max(costs) == 11 * h + 3 * (h - 1), "three cyclic legs")
         for p in CYCLIC_FIELDS:
             if p - 2 > max(costs):
                 require(p - 1 not in costs and p - 2 not in costs, "bit-zero transport")
@@ -1519,13 +1510,20 @@ def layer_tests():
     require(sum(sample) == p - 1 and sum(i // 2 for i in sample) <= 11,
           "allowed two-level arithmetic")
     require(comb(15, 7) % p != 0, "nonzero binomial leg")
-    reject("two-layer-transfer-at-23-by-drop-alone", sum(sample) != p - 1)
-    reject("ignore-map-index-raise", 11 * 2 + 3 == 10 * 2 + 3)
-    reject("trace-suppresses-index-five-at-seven", 10 - (7 - 2) < 5)
-    reject("unit-primitive-strict-at-seven", 7 - 2 - 5 > 0)
-    reject("spectator-loss-six-in-rank-five", 2 - (-5) == 6)
     reject("assume-all-actions-zero-on-homology", rank(shift(2, 1), 7) == 0)
-    # Check the one-layer replacement estimate with spectators.
+    # Binary weights include BOTH input levels. Only at one layer do
+    # ordinary and weighted scalar drops coincide for every entry.
+    for h in (1, 2, 3):
+        drops = {(x + y - z, x // h + y // h - z // h)
+                 for x, y, z in product(range(6 * h), repeat=3)}
+        if h == 1:
+            require(all(w == r for w, r in drops), "one-layer scalar index")
+        elif h == 2:
+            require((0, -1) in drops, "two input levels")
+        else:
+            require((25, 7) in drops, "three-layer scalar weights")
+    # One-layer restored comparison (61). The numerical gain can also
+    # be tested below the range in which the comparison is constructed.
     for p in CYCLIC_FIELDS:
         for j in range(0, 30):
             for n in range(1, 12):
@@ -1537,7 +1535,7 @@ def layer_tests():
                     require(lhs >= p - 2, "strict lower gain")
         if p >= 7:
             require(2 * p * (p - 1) - 7 * (p - 2) > 0, "convergence slope")
-    record("two-layer drop ceilings 11 25, trace boundary tested")
+    record("cyclic exponent ceilings 11 25, one-layer restored drop p-2")
 
 
 def path_envelopes():
@@ -1586,14 +1584,9 @@ def path_envelopes():
                 require(min(t) >= 8, "cycle exponent")
             require(all(15 - a <= 9 for a in range(6, 16)), "odd kernel")
     require([b for b in range(2, 10, 2) if b >= 8] == [8], "symplectic endpoint")
-    reject("single-letter-pair-fits-at-29", 29 <= 28)
     reject("two-switch-pair-fits-at-29", 56 <= path_limit(15, 2))
     reject("pair-exclusion-extends-to-23", not mixed_window(23, 15))
     reject("all-three-leg-corrections-zero-at-29", not triples(29, 10))
-    reject("rank-nine-odd-kernel-symplectic", 9 % 2 == 0)
-    reject("short-cut-guarantees-first-power", 3 - 1 <= 1)
-    reject("tautological-flatness-13", 13 >= 15)
-    reject("same-degree-bound-without-runs", 2 * 14 < 29 - 1)
 
 
 def two_layer_endpoint():
@@ -1657,8 +1650,6 @@ def two_layer_endpoint():
     reject("always-left-nest-at-23", bad_left == 0)
     reject("section-against-four-is-safe", ok(0, 4))
     reject("drop-nine-is-ten", all(sum(i // 2 for i in t) >= 11 for t in exps))
-    reject("all-vertex-strings-short", 11 + 11 < 21)
-    reject("degree-21-survives-on-vertex-cycles", 10 + 10 >= 21)
     reject("power-22-zero-on-arbitrary-strings",
            sum(contribution(*v) for v in exps) % 23 == 0)
     # A fixed homology generator need not have a fixed lift in a resolution.
@@ -1744,10 +1735,8 @@ def covering():
     lin = ((1, 0), (0, 1), (1, 1))
     sq = Counter((a + c, b + d) for a, b in lin for c, d in lin if max(a + c, b + d) < 2)
     require(sq == {(1, 1): 2}, "polarization on the quotient")
-    reject("count-only-commutator-relations", 10 + 40 - 30 == 25)
     reject("omit-ternary-cubes", len(cols) - rank(trunc, 3) == 40)
     reject("degree-two-counterbudget-at-five", bool(survivors[5]))
-    reject("drop-the-odd-top-cost", 15 + 1 <= 15)
     reject("cubic-evaluation-has-kernel", rank(ev, 3) < len(cubics))
     reject("ternary-polarization-is-zero", sq[1, 1] % 3 == 0)
     reject("fourth-degree-PD-exception", bool(left[4]))
@@ -1785,10 +1774,6 @@ def next_totals():
         for j in range(1, 5):
             require((4 in w[:j]) + int(w[j] == 4) <= 1, "left nested rule")
     require(tally == {(1, 3): 48, (2, 2): 72}, "pair and triple enumeration")
-    reject("require-eleven-strict-unary-cut", 4 + 5 < 11 - 2)
-    reject("drop-nine-is-a-full-product", 9 > 10)
-    reject("four-dimensional-fifth-wedge", comb(4, 5) != 0)
-    reject("odd-rank-five-symplectic", 5 % 2 == 0)
     record("next totals at 11 13 17, fivefold", sorted(tally.items()))
 
 
@@ -1831,7 +1816,6 @@ def arithmetic_limits():
     require(min(p for p in PRIMES if p - 2 > 10) == 13, "old full scalar threshold")
     require([2 * m - 5 for m in (13, 14, 15)] == [21, 23, 25], "one-change residual")
     reject("all-nonzero-paths-survive", any(map(any, mm(cancellation, cancellation, 7))))
-    reject("drop-seven-protects-two-four-cycles", 2 * 4 < 7)
     reject("ten-is-enough-for-three-power-cap", not triples(31, 10))
     reject("one-bit-flat-implies-no-return", not rank(shift(13, 12), 13))
     record("arithmetic limits", len(table), "prime rows checked")
@@ -2035,7 +2019,7 @@ def trace_counts(alt):
 
 
 def contractions(n, degree, alt):
-    # Integer determinant of L times contraction.
+    # Integer Gram determinant of contraction C, i.e. det(C^t C).
     if alt:
         dim = math.comb(2 * n, degree)
         det = 1
@@ -2074,6 +2058,18 @@ def contractions(n, degree, alt):
     return [size, det]
 
 
+def fifth_matrix():
+    # In an ordered symplectic basis contraction removes consecutive pairs.
+    src = [set(wedge_step(4, x, False)) for x in range(256) if len(bits(x)) == 5]
+    return [[int(y in col) for col in src] for y in range(256) if len(bits(y)) == 3]
+
+
+def check_fifth(matrix, gram):
+    value = abs(det(matrix))
+    require(value == 256, 'degree-five contraction')
+    require(gram == [len(matrix), value * value], 'degree-five Gram')
+
+
 def four_form(alt):
     pairs = list(itertools.combinations(range(5), 2))
     a = zeros(10, 10)
@@ -2101,6 +2097,10 @@ def skew_test(alt):
     return out
 
 
+def check_plane_square(t, d, p):
+    require(power(t, 2, p) == [[-d % p, 0], [0, -d % p]], 'wedge polarization')
+
+
 def symmetric_plane(alt):
     result = []
     for p in (7, 11, 13, 17, 19, 23):
@@ -2111,9 +2111,7 @@ def symmetric_plane(alt):
             for a, b, c in itertools.product(range(p), repeat=3):
                 t = [[b, c], [-a, -b]]
                 d = a * c - b * b
-                require((a * c - b * b) % p == d % p and
-                        power(t, 2, p) == [[-d % p, 0], [0, -d % p]],
-                        'wedge polarization')
+                check_plane_square(t, d, p)
                 bins[matrix_rank([[a, b], [b, c]], p)] += 1
             result.append([p] + bins)
     return result
@@ -2274,6 +2272,7 @@ def comparison_rows(alt):
 
 
 def gain(p, h, n, j, alt):
+    # Common-source insertion weight (60), before any binary normalization.
     if alt:
         k = 1 + (p - 2) * n + j
         expensive = j // p
@@ -2327,6 +2326,7 @@ def summary(alt):
 
 
 def bounds(alt):
+    # Regression rows conditional on the analytic exclusions in the text.
     rows = []
     for i, p in enumerate(TABLE_PRIMES):
         if alt:
@@ -2383,7 +2383,15 @@ def splits(alt):
     return out
 
 
+def check_cyclic_drop(p, h, bound):
+    # Minimize over all three legs, allowing the letter to raise index by one.
+    least = min(sum(a // h for a in row) - 1 for row in triples(p, p - 1))
+    require(bound == least, 'cyclic three-leg drop')
+
+
 def weights(alt):
+    # Cyclic comparison (62) only. Test the arithmetic even for primes
+    # below the hypotheses of the construction.
     outputs = []
     for p in TABLE_PRIMES:
         rows = []
@@ -2393,6 +2401,7 @@ def weights(alt):
                 bound = low - 1
             else:
                 bound = max(0, (p - 1 - 3 * (h - 1) + h - 1) // h) - 1
+            check_cyclic_drop(p, h, bound)
             rows.append(bound)
         outputs.append([p, rows])
     return outputs
@@ -2683,145 +2692,103 @@ def kernel_cancellation(alt, cutoff=8, tail=14, sign_out=-1, omit=False, p=23):
             sum(abs(v) for v in low.values()), 2 * cutoff - p]
 
 
-def controls(alt):
-    rejected = []
+def controls(alt, fifth_gram):
+    structural, perturbations = [], []
 
-    def reject(name, tag, fn, *args):
+    def test(group, name, tag, fn, *args):
         try:
             fn(*args)
         except Rejected as exc:
             if type(exc) is not Rejected or exc.args != (tag,):
                 raise Rejected('wrong diagnostic ' + name) from exc
-            if name in rejected:
-                raise Rejected('duplicate control ' + name)
-            rejected.append(name)
+            group.append(name)
             return
-        raise Rejected('accepted corruption ' + name)
+        raise Rejected('unexpected acceptance ' + name)
 
-    def corrupt(name, tag, actual, faulty):
-        # Each comparison uses a recomputed invariant and a specific wrong datum.
-        require(actual != faulty, 'degenerate mutation ' + name)
-        reject(name, tag, require, actual == faulty, tag)
-
-    reject('too_many_rows', 'rectangle sizes', rectangle, 8, 9, 1, 4)
-    reject('image_larger_than_support', 'rectangle rank', rectangle, 9, 2, 1, 4)
-    reject('nonsplit_frame', 'full frame', rectangle, 10, 2, 3, 5)
-    reject('one_missing_pivot', 'line deficit', rectangle, 13, 4, 3, 6)
-    reject('three_term_line_endpoint', 'endpoint kernel', rectangle, 12, 0, 7, 5)
-    reject('miscount_parities', 'equal parities', profile, 23, 14, 6, 7, 0, True)
-    reject('symmetric_plane_survives', 'even remainder', profile, 17, 10, 4, 6, 1, False)
-    reject('three_dimensional_odd_remainder', 'four connections', profile, 19, 10, 6, 4, 0, False)
-    reject('odd_size_even_top', 'even dimension parity', profile, 17, 11, 5, 6, 0, True)
-    reject('unequal_lagrangians', 'even orthogonality', profile, 23, 14, 6, 8, 0, True)
-    reject('odd_symplectic_rank', 'symplectic parity', profile, 23, 14, 5, 9, 1, True)
-    reject('primitive_middle_in_six', 'primitive fourth power', profile, 17, 11, 5, 6, 1, True)
-    reject('two_layers_at_eleven', 'source return', cone_case, 11, 4, 2)
-    reject('one_layer_at_exact_return', 'Bianchi reserve', cone_case, 7, 5, 1)
-    reject('two_layers_underreserved', 'Bianchi reserve', cone_case, 17, 11, 2)
-    reject('lost_reverse_bit', 'reverse map', validate_lift, 13, 9, 3, 2, 5)
-    reject('ordinary_map_at_equality', 'ordinary x0', validate_lift, 23, 9, 11, 2, 6)
-    reject('leibniz_at_equality', 'unprotected input', validate_lift, 23, 9, 10, 2, 9)
-    reject('wrong_kernel_total', 'kernel sum', lift_profile, (13, 10, 5, 4, 5, 3, 1), alt)
-    reject('forget_even_quotient', 'even effective cap', lift_profile,
+    # Check admissible inputs for the validators used only in this suite.
+    rectangle(10, 2, 3, 3)
+    validate_lift(23, 9, 10, 2, 8)
+    protected(3, 7)
+    # Invalid dimensions, flags, lift ranges, or cancellation parameters.
+    test(structural, 'too_many_rows', 'rectangle sizes', rectangle, 8, 9, 1, 4)
+    test(structural, 'image_larger_than_support', 'rectangle rank', rectangle, 9, 2, 1, 4)
+    test(structural, 'nonsplit_frame', 'full frame', rectangle, 10, 2, 3, 5)
+    test(structural, 'one_missing_pivot', 'line deficit', rectangle, 13, 4, 3, 6)
+    test(structural, 'three_term_line_endpoint', 'endpoint kernel', rectangle, 12, 0, 7, 5)
+    test(structural, 'miscount_parities', 'equal parities', profile, 23, 14, 6, 7, 0, True)
+    test(structural, 'symmetric_plane_survives', 'even remainder', profile, 17, 10, 4, 6, 1, False)
+    test(structural, 'three_dimensional_odd_remainder', 'four connections', profile, 19, 10, 6, 4, 0, False)
+    test(structural, 'odd_size_even_top', 'even dimension parity', profile, 17, 11, 5, 6, 0, True)
+    test(structural, 'unequal_lagrangians', 'even orthogonality', profile, 23, 14, 6, 8, 0, True)
+    test(structural, 'odd_symplectic_rank', 'symplectic parity', profile, 23, 14, 5, 9, 1, True)
+    test(structural, 'primitive_middle_in_six', 'primitive fourth power', profile, 17, 11, 5, 6, 1, True)
+    test(structural, 'two_layers_at_eleven', 'source return', cone_case, 11, 4, 2)
+    test(structural, 'one_layer_at_exact_return', 'Bianchi reserve', cone_case, 7, 5, 1)
+    test(structural, 'two_layers_underreserved', 'Bianchi reserve', cone_case, 17, 11, 2)
+    test(structural, 'lost_reverse_bit', 'reverse map', validate_lift, 13, 9, 3, 2, 5)
+    test(structural, 'ordinary_map_at_equality', 'ordinary x0', validate_lift, 23, 9, 11, 2, 6)
+    test(structural, 'leibniz_at_equality', 'unprotected input', validate_lift, 23, 9, 10, 2, 9)
+    test(structural, 'wrong_kernel_total', 'kernel sum', lift_profile, (13, 10, 5, 4, 5, 3, 1), alt)
+    test(structural, 'forget_even_quotient', 'even effective cap', lift_profile,
            (17, 10, 6, 4, 6, 3, 1), alt)
-    reject('remove_nonexistent_odd_line', 'odd effective cap', lift_profile,
+    test(structural, 'remove_nonexistent_odd_line', 'odd effective cap', lift_profile,
            (17, 10, 5, 5, 6, 3, 1), alt)
-    reject('cycle_sum_tie', 'cycle return', lift_profile, (13, 9, 5, 4, 6, 3, 1), alt)
-    reject('forget_odd_lift_kernel', 'odd lift ambiguity', lift_profile,
+    test(structural, 'cycle_sum_tie', 'cycle return', lift_profile, (13, 9, 5, 4, 6, 3, 1), alt)
+    test(structural, 'forget_odd_lift_kernel', 'odd lift ambiguity', lift_profile,
            (13, 10, 5, 5, 5, 3, 0), alt)
-    reject('nonnegative_lift_degree', 'negative unit lift', lift_profile,
+    test(structural, 'nonnegative_lift_degree', 'negative unit lift', lift_profile,
            (11, 11, 5, 6, 0, 4, 0), alt)
-    reject('unlicensed_extension_output', 'exceptional output', lift_profile,
+    test(structural, 'unlicensed_extension_output', 'exceptional output', lift_profile,
            (17, 11, 6, 5, 7, 4, 1), alt)
-    reject('divide_by_three', 'singular contraction', protected, 3, 3)
-    f = flips(alt)
-    corrupt('unsigned_odd_shift', 'shift', f[1], 32)
-    corrupt('field_trace_as_integer', 'integrality', f[0], 32 % 13)
-    corrupt('even_Koszul_generators', 'parity', f[6], 0)
-    hist = distribution(alt)
-    corrupt('forget_zero_prefix', 'extreme cut', hist[0], 15)
-    corrupt('lose_balanced_words', 'middle cuts', sum(hist), 1 << 14)
-    corrupt('one_change_off_by_one', 'edges', 2 * 14 - 6 - 3, 20)
-    corrupt('strict_cut_at_equality', 'strict comparison', 27 - 5 < 22, True)
-    corrupt('rank_ten_endpoint', 'threshold', 29 - 19, 9)
-    trace = trace_counts(alt)
-    corrupt('count_both_frame_halves', 'trace contractions', trace[0], 720)
-    corrupt('forget_substituted_four_zero', 'bad root count', trace[1], 0)
-    corrupt('allow_zero_four_substitution', 'root direction', trace[2], 48)
-    corrupt('treat_triples_as_pairs', 'root degrees', trace[3][2], 360)
-    e = exterior_signs(alt)
-    corrupt('drop_Cech_flip', 'four alternating', e[0], 0)
-    corrupt('miss_odd_section_sign', 'five alternating', e[1], 24)
-    corrupt('antisymmetrizer_normalized', 'six alternating', e[2], 1)
-    v = four_form(alt)
-    corrupt('dependent_relation_tensors', 'pair independence', v[0], 9)
-    corrupt('nondecomposable_four_form', 'four-form rank', v[1], 8)
-    corrupt('ambient_codimension_error', 'pairing floor', v[2], 7)
-    corrupt('use_dimension_as_determinant', 'degree-four Gram',
-            contractions(3, 4, alt)[1], 15)
-    corrupt('lose_factor_three', 'degree-six Gram', contractions(4, 6, alt)[1], 1 << 28)
-    corrupt('extra_primitive_in_ten', 'rank-ten Gram', contractions(5, 6, alt)[1], 0)
-    sk = skew_test(alt)
-    corrupt('symmetric_regular_four', 'skew parity', sk[0][1], 1)
-    corrupt('square_rank_one_in_five', 'Jordan five', sk[1][3], 1)
-    corrupt('singular_symplectic_eight', 'Jordan eight', sk[2][2], 6)
-    ex = cyclic_examples(5, alt)
-    corrupt('exactness_forces_flatness', 'curved exactness', ex[0], [5, 5])
-    corrupt('curvature_implies_exactness', 'curved nonexactness', ex[1], [6, 6])
-    corrupt('erase_nonzero_return', 'flat rank loss', ex[2], [5, 5])
-    corrupt('interior_Smith_allowed', 'Smith', smith_endpoints(13, alt), [3, 11])
-    corrupt('adjacent_edges_disjoint', 'shared deletion', edges(8, (2, 3), alt), 6)
-    corrupt('one_gap_kills_return', 'single gap', edges(14, (1,), alt), 12)
-    corrupt('two_disjoint_gaps_survive', 'double gap', edges(14, (2, 5), alt), 13)
-    corrupt('binomial_pair_sign', 'cyclic pair', binomial_check(7, alt)[1], 1)
-    corrupt('use_linear_Frobenius', 'polynomial exponent', 13 * 12, 12)
-    corrupt('ignore_positive_translation', 'floor loss', gain(13, 2, 12, 13, alt),
-            gain(13, 2, 12, 13, alt) + 14)
-    corrupt('round_floor_up', 'translation threshold', gain(13, 1, 12, 12, alt),
-            gain(13, 1, 12, 12, alt) - 7)
-    corrupt('allow_zero_slope', 'convergence', 7 > 2 * 3 + 2, True)
-    corrupt('negative_degree_extrapolation', 'residue peak', 5 * 23 - 10, -5)
-    corrupt('folded_contraction_by_degree', 'value line', 5 * 23 - 10 < 23, True)
-    corrupt('missing_basis_top', 'free extension', 10 * (23 - 1), 0)
-    corrupt('ignore_active_return', 'return coefficient', power_witness(alt)[-1][1], 0)
-    corrupt('suppress_all_ten_cap', 'weak composition', returns(23, 10, alt), 0)
-    corrupt('one_layer_at_seven_trace', 'trace support', 10 - (7 - 2) < 5, True)
-    corrupt('insufficient_two_layer_drop', 'drop seven', weights(alt)[6][1][1], 9)
-    corrupt('unit_proxy_index_too_large', 'low primitives', 1 + 5 < 7, False)
-    corrupt('two_primitive_return_at_23', 'six plus six', 6 + 6 + 9 >= 22, True)
-    corrupt('codimension_two_vertex', 'height', 5 - 2, 2)
-    corrupt('Euler_divisor_small', 'Euler', 3 ** 5 <= 31, True)
-    corrupt('omit_norm_quotient', 'p7 profiles', len(cover(4, 7, alt)), 1)
-    corrupt('lose_pair_direction', 'p11 full product', len(cover(4, 11, alt)), 0)
-    corrupt('assume_five_at_three', 'p3 profiles', len(cover(5, 3, alt)), 0)
-    corrupt('double_letter_imbalanced', 'runs', (9, 12) in short_paths(alt), True)
-    corrupt('sixth_vertex_power', 'index refinement', vertex_bounds(alt)[-1], 0)
-    corrupt('erase_odd_endpoint', 'remaining sums', odd_return_example(alt)[1][1], 0)
-    reject('ninth_kernel_power', 'kernel cap', kernel_cancellation, alt, 9)
-    reject('omit_last_high_letter', 'high tail', kernel_cancellation, alt, 8, 13)
-    reject('reverse_output_commutator', 'letter telescope', kernel_cancellation,
-           alt, 8, 14, 1)
-    reject('drop_pascal_endpoint', 'truncated telescope', kernel_cancellation,
-           alt, 8, 14, -1, True)
-    corrupt('discard_every_pair_letter', 'letter budget', retained_letter(alt)[0], [0, 0])
-    corrupt('shorten_corrected_power', 'excess steps', retained_letter(alt)[2], 58)
-    corrupt('rank_eight_fifth_singular', 'degree five', contractions(4, 5, alt)[1], 0)
-    corrupt('total_thirty_survives', 'PD at 23', bounds(alt)[7][1], 30)
-    corrupt('total_twenty_four_survives', 'PD at 17', bounds(alt)[5][1], 24)
-    corrupt('retained_seventeen_shortens', 'seventeen return', retained_letter(alt, 17)[2], 46)
-    reject('lost_sixth_power', 'truncated telescope', kernel_cancellation,
-           alt, 6, 10, -1, True, 17)
-    reject('seven_at_nineteen', 'kernel cap', kernel_cancellation,
+    test(structural, 'divide_by_three', 'singular contraction', protected, 3, 3)
+    test(structural, 'ninth_kernel_power', 'kernel cap', kernel_cancellation, alt, 9)
+    test(structural, 'omit_last_high_letter', 'high tail', kernel_cancellation, alt, 8, 13)
+    test(structural, 'seven_at_nineteen', 'kernel cap', kernel_cancellation,
            alt, 7, 11, -1, False, 19)
-    corrupt('correction_at_high_cut', 'third loss at 17',
-            envelope(17, 13, 7, 19, alt), [0, 1])
-    require(len(set(rejected)) >= 50, 'control count')
-    return rejected
+
+    # Rerun validators after changing a formula, coefficient or matrix.
+    test(perturbations, 'reverse_output_commutator', 'letter telescope', kernel_cancellation,
+           alt, 8, 14, 1)
+    test(perturbations, 'drop_pascal_endpoint', 'truncated telescope', kernel_cancellation,
+           alt, 8, 14, -1, True)
+    test(perturbations, 'lost_sixth_power', 'truncated telescope', kernel_cancellation,
+           alt, 6, 10, -1, True, 17)
+    q, a = 2, 3
+    clamped = max(0, q - a)
+    test(perturbations, 'negative_quotient_as_zero', 'residual quotient support',
+         check_quotient, q, a, {(i, clamped - i) for i in range(clamped + 1)})
+    test(perturbations, 'omit_bar_triangle', 'bar differential', check_bar_signs,
+         lambda a, b: parity_sign(a * b))
+    test(perturbations, 'omit_bar_mixed_term', 'bar differential', check_bar_signs,
+         lambda a, b: parity_sign(a * (a + 1) // 2))
+
+    t = [[1, 3], [-2, -1]]
+    check_plane_square(t, 5, 7)
+    t[1][0] *= -1
+    test(perturbations, 'reverse_plane_sign', 'wedge polarization', check_plane_square, t, 5, 7)
+    matrix = fifth_matrix()
+    check_fifth(matrix, fifth_gram)
+    for row in matrix:
+        row[0] = 0
+    test(perturbations, 'erase_contraction_column', 'degree-five contraction',
+         check_fifth, matrix, fifth_gram)
+
+    p, h = 31, 3
+    two_remainders = (p - 1 - 2 * (h - 1) + h - 1) // h - 1
+    test(perturbations, 'omit_third_remainder', 'cyclic three-leg drop',
+         check_cyclic_drop, p, h, two_remainders)
+    p, h = 23, 2
+    no_raise = min(sum(x // h for x in t) for t in power_triples(p - 1, p - 1, alt))
+    test(perturbations, 'omit_letter_raise', 'cyclic three-leg drop',
+         check_cyclic_drop, p, h, no_raise)
+
+    return {'structural': sorted(structural), 'perturbations': sorted(perturbations),
+            'guards': sorted(regression_guards)}
 
 
 def payload(alt):
     spec = ((2, 4), (3, 4), (3, 6), (4, 6), (4, 5), (5, 6))
-    tested = controls(alt)
+    grams = [contractions(n, d, alt) for n, d in spec]
     return {
         'bounds': bounds(alt),
         'cover': covering_tables(alt),
@@ -2850,7 +2817,7 @@ def payload(alt):
         'wedge': symmetric_plane(alt),
         'flip': flips(alt),
         'skew': skew_test(alt),
-        'Gram': [contractions(n, d, alt) for n, d in spec],
+        'Gram': grams,
         'alt': exterior_signs(alt),
         'trace': trace_counts(alt),
         'curved': [cyclic_examples(p, alt) for p in (3, 5, 7, 11, 13)],
@@ -2863,7 +2830,7 @@ def payload(alt):
         'bits': bit_signs(alt),
         'partitions': partition_tests(alt),
         'regressions': calculations,
-        'controls': sorted(tested + list(rejections))
+        'controls': controls(alt, grams[-2])
     }
 
 
@@ -2904,7 +2871,7 @@ def partition_tests(alt):
 
 
 def common_checks():
-    rejections.clear()
+    regression_guards.clear()
     calculations.clear()
     lefschetz()
     hitchin()
@@ -2958,8 +2925,20 @@ def main(args):
         record = payload(args[-1] == 'independent')
     require(record['four_form'] == [10, 6, 8], 'four-form regression')
     require(record['trace'] == [360, 48, 0, [0, 144, 432, 144, 0]], 'trace regression')
-    require(record['Gram'][-1] == [210, (1 << 88) * 9], 'rank ten regression')
-    require(record['Gram'][-2] == [56, 4 ** 8], 'rank eight fifth regression')
+    require(record['Gram'] == [[1, 2], [15, 4], [1, 3], [28, (1 << 28) * 3],
+                               [56, 4 ** 8], [210, (1 << 88) * 9]], 'Gram determinants')
+    require(record['flip'] == [32, -32] * 7, 'signed square regression')
+    require(record['skew'] == [[4, 0, 4, 2], [5, 1, 5, 3], [8, 0, 8, 6]], 'Jordan ranks')
+    require(record['gaps'] == [13, 12, 13], 'deletion lengths')
+    require(record['vertex'] == [4, 3, 2, 1, 0, -1], 'reduced cycle powers')
+    require(record['three_leg'] == [[7, 0], [8, 1], [9, 3], [10, 6]], 'kernel returns')
+    require(record['letter_at_cut_three'][1:3] == [44, 65] and
+            record['letter_at_seventeen'][1:3] == [32, 47], 'retained letter lengths')
+    require(all(row == [2, p - 1] for p, row in zip(TABLE_PRIMES, record['Smith'])),
+            'Smith endpoints')
+    drops = dict(record['weights'])
+    require(drops[11][0] == 9 and drops[13][0] == 11 and
+            [drops[p][1] for p in (19, 23, 29)] == [7, 9, 12], 'cyclic thresholds')
     require(record['telescopes'] == [17, 8, [8] * 8, 32769, 16384, -7],
             'kernel telescope regression')
     require(record['telescopes_at_seventeen'] == [13, 6, [6] * 6, 2049, 1024, -5],
@@ -2970,24 +2949,31 @@ def main(args):
     require(record['alt'] == [24, 120, 720], 'alternation regression')
     for p, row in zip((3, 5, 7, 11, 13), record['curved']):
         require(row == [[p + 1, p + 1], [p, p], [p, p - 1]], 'point matrices')
-    names = record['controls']
-    require(len(names) == len(set(names)) == 251, 'negative control inventory')
+    groups = record['controls']
+    names = [name for group in groups.values() for name in group]
+    counts = {key: len(group) for key, group in groups.items()}
+    require(len(names) == len(set(names)), 'duplicate check name')
+    require(counts == {'structural': 29, 'perturbations': 10, 'guards': 102},
+            'named check inventory')
     require(digest(record) ==
-            'b432afea5c07279a97c0d593a39b4a2064a312d3591f5438c6250ede0d1ac7b9',
+            '29065e41c4f2dd58a5b6e5c212b2d9f32784fa170095c3c5511ba5db10e56d2c',
             'canonical record regression')
     require(sum(record['cuts']) == 32768 and len(record['comparison']) == 42, 'case counts')
     require(record['bits'] == 9216 and record['weight_tests'] == 6530, 'coefficient counts')
     print('Rank five | exact finite checks')
+    print('Betti rows | regression checks conditional on the analytic exclusions')
     print('p             3  5  7 11 13 17 19 23 29 31 37+')
     for col, label in ((1, 'PD'), (2, 'General')):
         print(label.ljust(12), ' '.join('%2d' % row[col] for row in record['bounds']))
     print('Cup trees 32040 | determinant insertions 25920 | shuffle paths 923')
     print('Flags 65520 (32768 of length 15) | comparison envelopes', len(record['comparison']))
     print('Koszul strands 729 | bit relations', record['bits'], '| weight tests', record['weight_tests'])
-    print('Covering profiles 162 | degree-five determinant', record['Gram'][-2][1])
+    print('Covering profiles 162 | degree-five Gram determinant', record['Gram'][-2][1])
     print('Kernel telescopes (17,19,23)', record['telescopes_at_seventeen'][0],
           record['conditional_at_nineteen'][0], record['telescopes'][0])
-    print('Distinct named semantic negative controls', len(names))
+    print('Named rejections | structural', counts['structural'], '| perturbations',
+          counts['perturbations'])
+    print('Named regression guards', counts['guards'])
     print('Canonical JSON bytes', len(canonical(record)))
     print('Canonical JSON SHA-256', digest(record))
     print('PASS')
