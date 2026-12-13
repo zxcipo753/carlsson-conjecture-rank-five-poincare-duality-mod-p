@@ -260,8 +260,17 @@ sufficiently large in terms of dimension. Heller--Stephan \cite{HS} develop a \(
 formulation of the algebraic problem. On the commutative algebra side the work of Horrocks \cite{Horrocks},
 Avramov--Buchweitz--Iyengar \cite{ABI} and Avramov--Buchweitz--Iyengar--Miller \cite{ABIM}
 relates free modules with small homological support to vector bundles, differential flags
-and Loewy-length bounds. Walker's proof for modules
-\cite{Walker} uses the signed square. The counterexamples of Iyengar--Walker \cite{IW} to
+and Loewy-length bounds.
+
+Walker \cite{Walker} uses the signed square to bound the total Betti number of modules
+of finite projective dimension. His preprint \cite[Theorem~5.3 and Remark~5.4]{WalkerPre}
+also treats semi-free dg-modules over polynomial rings on generators of positive even
+degree. Its signed estimate gives Theorem~\ref{thm:D}(i) directly for our minimal
+module with differential of degree one. Section~\ref{sec:flip} gives a self-contained
+proof and extends the calculation to finite free flags with differential of any positive
+odd degree, including the degree \(p\) needed for the cyclic comparison.
+
+The counterexamples of Iyengar--Walker \cite{IW} to
 extensions to complexes in odd characteristic explain the risk in discarding multiplication.
 R\"uping--Stephan \cite{RS} use multiplicative structure to obstruct topological
 realization. In characteristic two VandeBogert \cite[Theorem~A and Corollary~C]{VB} proves
@@ -293,10 +302,11 @@ unit columns alone cannot determine these products.
 Part~I separates these requirements. The signed square detects one parity. Four copies of the
 first connection already give a nonzero exterior class before using multiplication. A symmetric
 form on an even plane conflicts with its determinant pairing. For the general
-bound we also compare polynomial generating lists. At rank \(24\) a shorter
-presentation would have to accommodate the unit and ten independent products
-of its relation vectors in just nine positions. Part~II supplies the product from singular cochains for a
-torus action.
+bound we also compare polynomial generating lists. At rank \(24\), the final case
+with even top degree, a unique top label and \((a,b)=(5,7)\) would force the unit
+and ten independent products of its relation vectors into just nine positions in
+the compressed presentation. Part~II supplies the product from singular cochains
+for a torus action.
 
 Part~III first proves the length test and exhibits a direct five-variable comparison. The flag
 adapted to the generic kernel gives \(A_i^{m'-2}=0\) for the single-letter matrices, with
@@ -462,9 +472,26 @@ functional applied to the product on \(H\).
 
 \section{An integer calculation with the signed square}\label{sec:flip}
 
-The first estimate applies in every characteristic different from two. We record dimensions
-of eigenspaces as integers throughout. In particular no lift of a trace from \(k\) is
-involved.
+Assume \(\operatorname{char}k\ne2\). For \(R=k[t_1,\ldots,t_d]\) with all \(|t_i|\)
+positive and even, Walker \cite[Theorem~5.3]{WalkerPre} proves that a semi-free
+dg-\(R\)-module \(F\) with differential of degree one and \(0<\dim_k H(F)<\infty\)
+satisfies
+\[
+  \beta(F)\dim_k H(F)\ge 2^d|\chi(F)|,\qquad
+  \beta(F)=\dim_k H(F\otimes_R k).
+\]
+Here \(\chi(F)\) is the Euler characteristic of \(H(F)\). Cohomology in one parity
+gives \(\beta(F)\ge2^d\) by cancellation. For a formal dg-module the same bound follows
+by splitting its cohomology into the two parities \cite[Remark~5.4]{WalkerPre}.
+
+For \(F\) in Theorem~\ref{thm:D}(i), the generator filtration of
+Section~\ref{sec:dual} makes \(F\) semi-free over \(S\). Minimality gives zero
+differential on the fiber, so \(\beta(F)=h\). Folding by parity gives
+\(\chi(F)=\dim_k M-\dim_k N\), yielding \eqref{eq:4} for \(d=5\).
+We give a direct proof of the signed-square identity
+\cite[Corollary~5.2]{WalkerPre} in this setting to prepare for the change of
+differential degree in Lemma~\ref{lem:oddflip}. We count eigenspace dimensions
+as integers throughout, without lifting traces from \(k\).
 
 \begin{proposition}\label{prop:theta}
 For any finite free flag \(P\) over \(S\) with finite-dimensional cohomology, set
@@ -509,9 +536,11 @@ and quotient \(K_1[j-1]\). Additivity and induction from the acyclic case prove
 gives \eqref{eq:4}.
 \end{proof}
 
-This proves Theorem~\ref{thm:D}(i). Later we will combine two gradings, producing a differential
-of odd degree \(e=p\). Then an exterior generator resolving \(k\) has degree \(2-e\), which may
-be negative. The highest-class argument just used no longer supplies the required primitives.
+This proves Theorem~\ref{thm:D}(i). In the cyclic comparison of Section~\ref{sec:cyclic}
+the two gradings combine to give a differential of odd degree \(e=p\). An exterior
+generator resolving \(k\) then has degree \(2-e<0\), so the highest-class argument
+no longer supplies the required primitives. We use the resolution index to recover
+the signed square from an ordinary graded resolution.
 
 \begin{lemma}[Odd differential degree]\label{lem:oddflip}
 Proposition~\ref{prop:theta} holds for a finite free flag with differential of any positive odd degree \(e\).
@@ -1085,7 +1114,8 @@ Indeed \(F_0/Y\) identifies with \(X_1[-1]\), and its dual under the perfect pai
 \(Y\). In particular \(a=b\). Remove the line generated by \(\delta t\) for the sole top
 basis vector \(t\), taking \(T'=\ker p_t\). If \(h<32\), necessarily \(b=a=7,\ m'=14\), and
 \(T'\) has rank six.
-Assume this smaller rank for the rest of the section. We will use the trace to control every
+We retain duality and \(a=b=7\) only through the end of the proof of
+Theorem~\ref{thm:C}. We will use the trace to control every
 column of \(\delta|_{F_0}\), including the column removed in the definition of \(T'\).
 
 \begin{lemma}\label{lem:allcols}
@@ -1399,7 +1429,14 @@ maps to \(T\) by a generically injective bundle map \(\theta\) induced by \(Pj\)
 
 Indeed the primitive-column calculation proves saturation and gives a polynomial factorization of \(Q\) through \(L\), since the last-coordinate block has rank one. Every local section of \(Y\) is locally \(Qv\). The lifted sections are unique by injectivity of \(j\) as a sheaf map. The embedding of \(Y\) in \(L\) is fiberwise split because its composite with \(j\) is the original subbundle in \(F_0\). No fiberwise injectivity of \(j\) on the whole of \(L\) is needed. The exact sequences with first term \(Y\) and middle terms \(L,F_0\) identify both \(H^1_U(V)\) and \(H^1_U(T)\) with \(H^2_U(Y)\), compatibly with \(\theta\). This proves the assertions, since \(I\) kills the unit.
 
-If a triangular \(A\) commutes with \(\delta\), then \(A\) preserves \(jL\). Over the fraction field this space is the sum of the initial coordinate space and \(Y_{\rm gen}\). Saturation gives the polynomial assertion. Hence \(A\) induces an operator on \(V\) intertwining \(\theta\), nilpotent of index at most \(\rk V\) by generic nilpotence. If the last even row of \(Q\) is zero, \(jL\) omits the last even coordinate. In that case \(\theta\) lands in the kernel of the corresponding top retraction when that coordinate is the top label.
+If \(A\) is strictly triangular in the given order and commutes with \(\delta\),
+then \(A\) preserves \(jL\).
+Over the fraction field this space is the sum of the initial coordinate space and
+\(Y_{\rm gen}\). Saturation gives the polynomial assertion. Hence \(A\) induces an
+operator on \(V\) intertwining \(\theta\). Its generic fiber is nilpotent, so
+\(A^{\rk V}V=0\) on \(U\). If the last even row of \(Q\) is zero,
+\(jL\) omits the last even coordinate. In that case \(\theta\) lands in the kernel
+of the corresponding top retraction when that coordinate is the top label.
 
 \paragraph{The unit ideal.} Suppose \(\rk V=4\), and that a multilinear bundle map from \(V^{\otimes4}\) to \(Y\) takes the fourfold cup of \(c_V\) to \(P_4(1)\), up to a nonzero scalar. Then
 \begin{equation}\label{eq:idealV}
@@ -1409,7 +1446,11 @@ For a full product the hypothesis holds by applying \(\theta\) followed by the l
 
 For the proof, alternate the map. On \(c_V^{\wedge4}\) this evaluates to the same class times \(4!\), up to the fixed scalar, since the four inputs have \Cech{} degree one. For any section \(v\) of \(V\) and functional \(\phi\) on \(V\), the sum of the four insertions of \(v\otimes\phi\) acts on the determinant by \(\phi(v)\). Each insertion kills the cup since it evaluates one first class into a line. Thus \(\phi(v)P_4(1)=0\), giving \(\phi(v)\in I\) by injectivity. Take \(v\) the image of a generator of \(L\), and \(\phi\) a coordinate of \(\theta\). This proves \eqref{eq:idealV}, including the column from the primitive line. No annihilator of the odd homology was substituted for \(I\).
 
-\paragraph{Relations in the smaller space.} Suppose that \(m-q>a\), the unit is among the retained coordinates, and the product is full. Then
+\paragraph{Relations in the smaller space.} Retain \(\rk V=4\) and the map
+\(\det V\to Y\) carrying \(c_V^{\wedge4}\) to a nonzero multiple of \(P_4(1)\),
+so that \eqref{eq:idealV} holds. Suppose also that \(m-q>a\), the unit is
+among the retained coordinates, and the product is full. Counting generators
+in \(L\), of rank \(a+\rk V\), gives
 \begin{equation}\label{eq:spaceV}
                                a+4\ge 11.
 \end{equation}
@@ -4239,13 +4280,18 @@ letter fails. We then extend the replacement over the five spectator coordinates
 the comparison. The unit is fixed at each step.
 
 Let \(p\ge11\). Take an increasing filtration of \(H\) with \(h_*\) levels numbered
-\(0,\ldots,h_*-1\), strictly lowered by \(H(A)\) and with the unit in the last quotient. For
-\(H(A)=0\) use one level. If \(H(A)^2=0\), resolve \(\im H(A)\) at level zero and its quotient at
-level one. These are the two cases needed below. Write \(\lambda_*=6h_*-1\), reserving \(l\) for
+\(0,\ldots,h_*-1\), strictly lowered by \(H(A)\). In this section we place the unit
+in the last quotient. For \(H(A)=0\) use one level. If \(H(A)^2=0\), resolve
+\(\im H(A)\) at level zero and its quotient at level one. These are the two
+cases needed below. Write \(\lambda_*=6h_*-1\), reserving \(l\) for
 the sum of Loewy lengths. Our sufficient conditions for the cyclic construction are
 \begin{equation}\label{eq:reserve}
  p-1>\lambda_*,\qquad p-1-u\ge3h_*.
 \end{equation}
+Section~\ref{sec:joint} uses \eqref{eq:reserve} with the unit on the bottom level
+instead. There we construct its strict lift and prove the normalization
+\eqref{eq:normalized} anew for the two levels determined by \eqref{eq:commonK}.
+
 We give the one-level extension to \(p-1-u=2\) below. We will always have \(\lambda_*<p-2\) when
 comparing reduced complexes.
 
@@ -4404,9 +4450,9 @@ this construction impose \(p\ge6h_*+3\), \(2u<p-1\), and
 2u+h_*-1<p-2,\qquad u+2h_*-1<p-2 . \label{eq:simultaneous}
 \end{equation}
 
-We give two alternatives for one layer which remove the joint action and the last two size
-conditions. The first uses an even plane on the minimal summand. The second uses \(t=2\), a
-polynomial equivalence and \(p-2>10\).
+For one layer we also give two ways to prove the first-order vanishing without
+assuming a joint action on homology. The first uses an even plane on the minimal
+summand. The second uses \(t=2\), a polynomial equivalence and \(p-2>10\).
 
 At \(T_0=1\) work first in the cyclic bit algebra tensored with the exterior algebra on the five
 spectator contractions. This is the subalgebra of Section~\ref{sec:cyclic} at zero spectator
@@ -4484,6 +4530,13 @@ change of ordinary drop zero. At higher spectator counts a term of weight at mos
 automatically raises ordinary index. The finite weight induction proves \eqref{eq:normalized}.
 
 \smallskip\noindent\emph{One layer with an even plane.}
+
+Assume \(p\ge11\), \(h_*=1\), \(H(A)=0\) and \(p-1-u\ge2\), using the
+borderline construction above in case of equality. Suppose the even kernel of
+the minimal summand \(F'\) splits as a plane and a sum of lines, and the
+original stripped spectator endomorphisms are strictly triangular in the cyclic
+model. These hypotheses suffice for \eqref{eq:normalized} without either
+\(2u<p-1\) or the inequalities in \eqref{eq:simultaneous}.
 
 First remove weights below one, which all have negative ordinary drop after stripping the
 spectator count as appropriate. The scalar coefficient is now a chain map because its only higher
@@ -4614,7 +4667,9 @@ to that generator is not a chain map.
 
 Write \(r=q_1+q_2-q_o\) for the ordinary index drop of a binary entry. Its
 \(\chi\)-drop is \(h_*r+\ell_1+\ell_2-\ell_o\), where the two input levels can
-contribute as much as \(2(h_*-1)\). We use the restored comparison only in one layer.
+contribute as much as \(2(h_*-1)\). The restored estimate \eqref{eq:restored}
+below is for one layer. Section~\ref{sec:sevenloss} derives the two-level
+estimate \eqref{eq:dropseven} separately.
 
 \smallskip\noindent\emph{Restored comparison, \(h_*=1\).}
 All levels are zero, so \(\chi=q\) and the weight of a map entry with \(b'\) letters is
@@ -5207,7 +5262,9 @@ the sixth row.
 The estimate on the three exponents of \eqref{eq:binom} can fail even for two cycles. At \(23\)
 with \(a=7,b=8,u=10\), for example, the exponents \(8,7,7\) pass the individual bounds. The
 second identity of \eqref{eq:binary} relates the terms with adjacent output exponents. We use it
-twice, first on cycles and then with one local primitive.
+twice, first on cycles and then with one local primitive. The next lemma uses a
+uniform cutoff on both kernels. At nineteen, Section~\ref{sec:oneside} uses
+a shorter cutoff in the second slot.
 
 \begin{lemma}[Transport by connections of the unit]\label{lem:cancel}
 Assume strict columns and \eqref{eq:binary}. Write \(Z=Y\oplus T\). Let \(r\) be a positive
@@ -5279,9 +5336,14 @@ C}\nu(v,z)=\nu(d_{\rm C}v,z)\) since \(d_{\rm C}z=0\). At preceding total zero t
 on sections.
 \end{proof}
 
-The choices \((p,r,w)=(23,8,15),(17,6,11),(19,6,13)\) give the upper indices \(14,10,12\) in
-\(\Psi\) and degrees \(-7,-5,-7\) for \(W\). The last choice requires the additional vanishing
-\(A^6|_T=0\) in its application.
+For the uniform choices \((p,r,w)=(17,6,11),(19,6,13),(23,8,15)\) the last
+indices in \(\Psi\) are \(10,12,14\), and the degrees of \(W\) are \(-5,-7,-7\),
+respectively. The calculation for \((19,6,13)\) is conditional on \(A^6Z=0\),
+that is, \(A^6Y=A^6T=0\). In Section~\ref{sec:oneside} we have \(A^7Z=0\)
+and restrict the second slot to \(T'\), where \(A^6T'=0\). There
+\(W(dv)=A^7v\) has degree \(-5\), the sum for \(\Psi\) ends at \(11\),
+and division of the truncated sum after \eqref{eq:oneside} leaves a Pascal
+edge with coefficient \(-\binom{12}{6}=-924\).
 
 \begin{corollary}\label{cor:fifth}
 Assume \(N\ne0\) and the hypotheses of Lemma~\ref{lem:cancel} in characteristic at least seven.
@@ -5463,11 +5525,13 @@ The odd-\(D\) split \((5,7)\) at \(m=12\) also forces a plane, by an additional 
 
 In one orientation, then, the first three even columns have rank one by \eqref{eq:deficit}. Compression of these three has deficit three, so as in the middle-cut argument in Proposition~\ref{prop:additive} their kernel gives two graded basis directions. This is the \textbf{entire} intersection of the kernel with the first three coordinates on \(U\). Indeed the primitive combination giving the remaining direction has zero kernel as a sheaf by generic injectivity, or one can intersect inside the free module using the new basis. This intersection is invariant for \(A\) in the original order, or for \(A^t\) in the reversed order. The last retraction kills it by degree. Removing the two directions and last line leaves an invariant plane quotient. In the reversed case the same conclusion about vanishing of the action on intermediate groups transfers back by residue duality for \(Y^\vee,Y\). Thus \(H(A)=0\). Even when the orientation with these directions changes on the new minimal summand, its even kernel still splits as lines and a plane. Dualize the splitting of \(Y^\vee\) if needed. No invariance for an operator on the new plane is needed in the nilpotent degree-zero spectator argument of Section~\ref{sec:layers}.
 
-Here \(u\le8\), so \eqref{eq:reserve} holds with one level.
-By \eqref{eq:rankdegree} the plane argument applies again on the
-new minimal summand. Use the plane case of Section~\ref{sec:layers}
-to restore the spectator coordinates. By \eqref{eq:restored} the
-error has drop at least eleven and the unit acts on homology.
+Here \(H(A)=0\) and \(p-1-u\ge4\) since \(p\ge13\) and \(u\le8\), so
+\eqref{eq:reserve} holds with one level. By \eqref{eq:rankdegree} the plane
+argument applies again on the new minimal summand. The original stripped
+spectator endomorphisms strictly lower the flag. Thus the plane alternative
+of Section~\ref{sec:layers} restores the spectators without requiring
+\(2u<p-1\) or \eqref{eq:simultaneous}, even at \(p=13,\ u=8\).
+By \eqref{eq:restored} the error has drop at least eleven and the unit acts on homology.
 Restrict the full product to the minimal summand, contradicting
 Theorem~\ref{thm:D}(ii) in the grading of Section~\ref{sec:full26}.
 This argument includes \((4,8),(8,4),(5,7)\), with no assumption
@@ -5586,7 +5650,20 @@ Section~\ref{sec:smallpres}. The last four rows of \(Q\)
 have rank one, so \(q=4,\ \rk V=4,\ \rk L=9\).
 In particular \(A^4 V=0\) and \(A^8=0\). We verify the two
 uses of Leibniz in that argument.
-\textbf{Four connections.} Write \(T_0\) for the kernel of the top retraction on \(T\). We have \(AT\subset T_0\), \(A^6T_0=0\), \(A^4Y\subset S_0 1\), \(A^4\theta(V)=0\). These follow from the invariant top retraction kernel and the ranks \(6,5,4\), with the unit line removed in \(Y\). Take a representative \(z\) of \(c\) that is the image of a representative of \(c_V\). The product with fixed second entry in \(\theta(V)\) is cycle-valued on \(T_0\) and \(Y\), since \(7+5+3<16\) and the letter kills the unit. Multiply successively by this fixed first connection on the right, projecting odd intermediate outputs to \(T_0\). These are bundle maps on the indicated inputs.
+
+\textbf{Four connections.} Write \(T_0\) for the kernel of the top retraction
+on \(T\). On \(U\) we have
+\[
+  AT\subset T_0,\qquad A^6T_0=0,\qquad
+  A^4Y\subset\mathcal{O}_U 1,\qquad A^4\theta(V)=0 .
+\]
+Indeed the top retraction kernel is invariant, and \(T_0\), \(Y/\mathcal{O}_U 1\)
+and \(V\) have ranks \(6,4,4\), respectively. Take a representative \(z\)
+of \(c\) that is the image of a representative of \(c_V\). The product with
+fixed second entry in \(\theta(V)\) is cycle-valued on \(T_0\) and \(Y\),
+since \(7+5+3<16\) and the letter kills the unit. Multiply successively by
+this fixed first connection on the right, projecting odd intermediate outputs
+to \(T_0\). These are bundle maps on the indicated inputs.
 
 We verify the connection rule. Connect the left input from index \(i-1\) to \(i\) for \(1\le i\le3\), so the product with \(z\) reaches index \(i+1\). For a local primitive cochain \(v\) of the preceding left input, write \(d_C\) for the \Cech{} differential and take \(d_Cv\) in \(T_0\) when odd, by adjusting the lift by a kernel cochain as above. At \(i=1\) take \(v=u\) of \eqref{eq:admissible}, with differences representing \(z\). Then \(A^4u\) glues to a polynomial vector of degree \(8-p<0\), hence vanishes. All errors in \eqref{eq:binom} on \(v,z\) have both output and first-input exponents at least \(16-7-3=6\). Thus the error is zero at \(i=1\). At \(i=2,3\), \(A^jv\) for \(j\ge6\) is a cocycle in a free term, taken modulo the unit in even parity, because \(A^jd_Cv\) vanishes there. It is a coboundary by line vanishing in \Cech{} index \(i-1\).
 
@@ -6054,7 +6131,14 @@ invertible, \eqref{eq:joint} follows.
 
 Assume \eqref{eq:joint} and use the levels specified in
 \eqref{eq:commonK}.
-Under \eqref{eq:normalized} use the full restoration and common-source construction in Section~\ref{sec:layers}, including its restricted-unit homotopy. Its remaining numerical hypotheses hold since \(p\ge15\) and \(p-1>11\). The margin involving \(u\) entered the cyclic induction and the comparison of actions above. After \eqref{eq:normalized} the bounds in \eqref{eq:weight} involve only the new shifts. In the convergence proof the two slopes for \(h_*=2\) are \((p-6)/2\) and \(2(p-1)-14(p-2)/p\), both positive. In particular we do not specialize the nonlinear parameter by dropping positive spectator translations.
+Under \eqref{eq:normalized} use the full restoration and common-source construction
+in Section~\ref{sec:layers}, including its restricted-unit homotopy. Its remaining
+numerical hypotheses hold since \(p\ge15\) and \(p-1>11\). The margin involving
+\(u\) entered the cyclic induction and the comparison of actions above. After
+\eqref{eq:normalized} the bounds in \eqref{eq:weight} involve only the new shifts.
+Dividing the bound for \(h_*B_*\) by \(h_*=2\) gives the two positive convergence
+slopes \((p-6)/2\) and \(2(p-1)-7(p-2)/p\). In particular we do not specialize
+the nonlinear parameter by dropping positive spectator translations.
 
 Let \(\mu\) be the projected scalar of the binary class, with signed tensor differential on the inputs. First normalize the whole projected map to weight at least \(-1\) as follows. Use \(w=\chi_{\rm in}-\chi_{\rm out}+2b'\).
 The only gain-two differential is that of the level-preserving
@@ -6629,7 +6713,11 @@ Section~\ref{sec:product} has actual fiber cup and satisfies
 \eqref{eq:binary} with primitive input shift. The pairing
 \eqref{eq:skewed} is imposed separately.
 
-Write \(Z=Y\oplus T,\ B=A\otimes1+1\otimes A,\ d=\delta\), and \(\nu,\sigma\) for the two projected product entries. We have \(A^7Z=0\) but \(A^6T'=0\), since \(A T\subset T'\) by the top retraction. Now \(A^{10}=0\). The following calculation only uses a second slot in \(T'\). Put
+Write \(Z=Y\oplus T,\ B=A\otimes1+1\otimes A,\ d=\delta\), and \(\nu,\sigma\)
+for the two projected product entries. The uniform choice \(r=6\) in
+Lemma~\ref{lem:cancel} would require \(A^6Z=0\). Here we use \(A^7Z=0\)
+and \(A^{10}=0\), with the second slot restricted to \(T'\). The top retraction
+gives \(AT\subset T'\), so \(A^6T'=0\) by nilpotence on this rank-six bundle. Put
 \[
  \begin{gathered} W(dv)=A^7v,\quad
  \Psi=\sum_{j=0}^{11}A^j\sigma B^{11-j},\\
@@ -6656,7 +6744,11 @@ In fact the only extra steps needed are to connect \textbf{once} from \(x=r\) or
  B\widetilde V_n-\widetilde V_{n+1}
        =-\binom n6 (Wx,A^{n-7} z)
 \]
-on these inputs, for \(12\le n<18\). This follows from the omitted term at first index six, and the other end vanishes by \(A^3W=0\). At 18 the product \(B\widetilde V_{18}\) is zero by the two caps. Only \(n=12\) can give a missing edge. The low endpoint \(-A^7\nu\widetilde V_{12}\) is zero as before. Thus
+on these inputs, for \(12\le n<18\). This follows from the omitted term at
+first index six, and the other end vanishes by \(A^3W=0\). At 18 the product
+\(B\widetilde V_{18}\) is zero by the two caps. Only \(n=12\) can give a
+missing edge, with coefficient \(-\binom{12}{6}=-924\). The low endpoint
+\(-A^7\nu\widetilde V_{12}\) is zero as before. Thus
 \[
  d\widetilde D(x,z)=-\binom{12}{6} A^6\nu(Wx,A^5z).
 \]
@@ -7517,19 +7609,44 @@ also checks the coefficients of \eqref{eq:degform} in dimension seven
 up to relabeling, \eqref{eq:middleins} on a basis of four-vectors
 against each coordinate two-form, and the ranks of the columns in
 \eqref{eq:twoCols}. It evaluates the positive-loss bounds, the two
-levels in \eqref{eq:dropseven}, both divided Pascal edges, the
-frame and sibling counts, and a matrix model of the final skew change.
+levels in \eqref{eq:dropseven}, the frame and sibling counts, and a
+matrix model of the final skew change. The trace signs come from
+tracking the position of the frame under substitution. The separate sums
+of squared permutation signs check only factorials.
+
+For the uniform telescopes of Lemma~\ref{lem:cancel}, the program counts
+nonzero terms in \(\nu B^w-A^w\nu\) after binomial expansion and before
+applying the vanishing hypotheses. There are \(w+1\) input terms and one
+output term, giving \(13,15,17\) at \(p=17,19,23\), respectively.
+The uniform calculation at \(19\) assumes \(A^6Z=0\) on both kernels.
+The next line reports the divided Pascal edges separately, \(-462\) at
+\(17\) in Section~\ref{sec:connecteven} and \(-924\) at \(19\) in the
+one-sided calculation of Section~\ref{sec:oneside}.
+
+The \(36\) curved charts sample one normal form at \(p=5,7,11,13\)
+with \(2\le s<m=p+2\) and \(r=m+1-s\). The program checks the four
+matrix ranks \((s,r,m,m)\). At the omitted endpoint \(s=m\), the
+exclusion of \(r=1\) in the proof of Proposition~\ref{prop:through}
+uses the flag inequality \eqref{eq:gaps}.
 
 The paper proves the height estimate for the flat-block divisor, the splitting of the
 rank-two bundle, \(\det J=1\) and convergence of the homotopies analytically.
 The printed Betti rows are regression checks conditional on the analytic exclusions.
 
-The two calculation routes share finite model tests. They compare canonical data
-including cut counts, exponents and cancellation coefficients. The flag count covers
-lengths four through fifteen. Structural tests supply inadmissible data, and perturbation
-tests alter a formula, coefficient or matrix. Both require a specific rejection from
-the corresponding validator. The separate regression guards test predicates directly.
+The two calculation routes share finite model tests. The default run compares
+their canonical data, including cut counts, exponents and cancellation coefficients.
+The flag count covers lengths four through fifteen. Some counts in the summary,
+including the number of cup trees, are printed as constants after being checked.
 The digest covers the canonical JSON, excluding the printed summary.
+
+The \(33\) structural tests supply inadmissible inputs to validators. Of the
+\(19\) perturbations, eight supply deliberately incorrect results directly,
+such as a Pascal edge with reversed sign. The other eleven compute with an
+altered formula, coefficient or matrix. In the eight-string test the program
+displaces the reflected link when constructing the correction and recomputes
+the power ranks and skew defect. The ranks are unchanged, so the nonzero
+defect alone triggers rejection. Each negative test requires its designated
+diagnostic. The \(113\) regression guards test predicates directly.
 
 \begin{center}
 \begin{minipage}{.96\linewidth}
@@ -7547,9 +7664,9 @@ Cup trees 32040 | determinant insertions 25920 | shuffle paths 923
 Flags 65520 (32768 of length 15) | comparison envelopes 42
 Koszul strands 729 | bit relations 9216 | weight tests 6530
 Covering profiles 162 | degree-five Gram determinant 65536
-Kernel telescopes (17,19,23) 13 15 17
-Divided Pascal edges -462 -924 | trace 360
-Five-slot trace -48 | curved charts 36
+Uniform telescopes (17,19,23) | nonzero high-power terms 13 15 17 | 19 conditional
+Divided Pascal edges (17,19) -462 -924 | trace 360
+Five-slot trace -48 | curved chart samples 36
 Middle insertions 1960 | two-level drops 7 8
 Named rejections | structural 33 | perturbations 19
 Named regression guards 113
@@ -7727,6 +7844,12 @@ Carlsson's conjecture and the generalized total rank conjecture in characteristi
 M.~E.~Walker,
 \doi{10.4007/annals.2017.186.2.6}{Total Betti numbers of modules of finite projective dimension},
 \emph{Ann. of Math.} (2) \textbf{186} (2017), no.~2, 641--646.
+
+\bibitem{WalkerPre}
+M.~E.~Walker,
+Total Betti numbers of modules of finite projective dimension,
+\href{https://arxiv.org/abs/1702.02560v1}{arXiv:1702.02560v1} (2017),
+Section~5 (Theorem~5.3 and Remark~5.4).
 
 \bibitem{West}
 J.~E.~West,

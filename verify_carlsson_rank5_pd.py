@@ -3,8 +3,9 @@
 The routes share finite model checks. They use different reductions for
 selected cut, coefficient, matrix and incidence calculations. The Betti rows encode
 the analytic exclusions in the paper. Named regression guards test predicates
-directly. Structural and perturbation tests run validators on invalid inputs
-or altered formulas and matrices and require the specified diagnostic.
+directly. Structural tests supply inadmissible inputs. Perturbations include
+both recomputations with altered formulas or matrices and prepared incorrect
+values passed to validators. Each rejection must give the specified diagnostic.
 """
 import hashlib
 import itertools
@@ -2621,7 +2622,9 @@ def retained_letter(alt, p=23):
 
 
 def kernel_cancellation(alt, cutoff=8, tail=14, sign_out=-1, omit=False, p=23):
-    # Coefficients of A^i nu(A^b, A^c) in the two telescoping equations.
+    # Uniform identities assuming A^cutoff kills both kernels. At 19 this
+    # is conditional. The one-sided divided edge is computed by nineteen_tail.
+    # len(high) counts nonzero coefficients of A^i nu(A^b, A^c).
     # One route expands the letter differential. The other takes a
     # coefficient difference at each monomial, using Pascal recursion.
     require(2 * cutoff < p and 3 * (cutoff - 1) < p - 1, 'kernel cap')
@@ -3605,7 +3608,7 @@ def transpose(a):
     return [list(col) for col in zip(*a)]
 
 
-def string_change_scan():
+def string_change_scan(*, displace_reflection=False):
     # Local cross-paired block. The even arrow is omega, Q = 0, chain pairing is
     # evaluation. The superadjoint on odd-to-even maps is -transpose.
     n = 8
@@ -3614,7 +3617,13 @@ def string_change_scan():
     omega = [[((-1)**i)*int(i+j == n-1) for j in basis] for i in basis]
     shift = [[int(i+1 == j) for j in basis] for i in basis]
     rank_one = [[-int(i == n-1 and j == 1) for j in basis] for i in basis]
-    change = matrix_add(rank_one, transpose(rank_one))
+    reflected = transpose(rank_one)
+    if displace_reflection:
+        # Cancel the second link in place of the last. The power ranks
+        # stay the same, so only the skew identity detects the change.
+        reflected[1][n-1] = 0
+        reflected[n-2][2] = 1
+    change = matrix_add(rank_one, reflected)
     new = matrix_add(shift, matrix_product(omega, change))
     ranks = []
     defects = []
@@ -4220,6 +4229,8 @@ def trace_five(alt):
 
 
 def curvature_charts(alt):
+    # Samples of one normal form. Section 15 excludes s = m (r = 1)
+    # by the flag inequalities, independently of these matrix ranks.
     rows = []
     for p in (5, 7, 11, 13):
         m = p+2
@@ -4342,8 +4353,14 @@ def controls(alt, fifth_gram):
     test(structural, 'omit_last_high_letter', 'high tail', kernel_cancellation, alt, 8, 13)
     test(structural, 'seven_at_nineteen', 'kernel cap', kernel_cancellation,
            alt, 7, 11, -1, False, 19)
+    test(structural, 'unsupported_repair_window', 'repair prime', verify_edge, 13, [])
+    test(structural, 'short_frame', 'trace arity', check_tree_counts, [120]*5, [96, 144])
+    test(structural, 'ninth_string_level', 'chain length', verify_change,
+         [[[0]*9, [0]*8], [0, 0], 0, 2])
+    test(structural, 'negative_nonlinear_order', 'loss domain',
+         check_loss_row, 17, 14, [1, 1, -1, 15, 4])
 
-    # Rerun validators after changing a formula, coefficient or matrix.
+    # Recompute with an altered formula, coefficient or matrix.
     test(perturbations, 'reverse_output_commutator', 'letter telescope', kernel_cancellation,
            alt, 8, 14, 1)
     test(perturbations, 'drop_pascal_endpoint', 'truncated telescope', kernel_cancellation,
@@ -4379,21 +4396,19 @@ def controls(alt, fifth_gram):
     test(perturbations, 'omit_letter_raise', 'cyclic three-leg drop',
          check_cyclic_drop, p, h, no_raise)
 
-    test(structural, 'unsupported_repair_window', 'repair prime', verify_edge, 13, [])
-    test(structural, 'short_frame', 'trace arity', check_tree_counts, [120]*5, [96, 144])
-    test(structural, 'ninth_string_level', 'chain length', verify_change,
-         [[[0]*9, [0]*8], [0, 0], 0, 2])
-    test(structural, 'negative_nonlinear_order', 'loss domain',
-         check_loss_row, 17, 14, [1, 1, -1, 15, 4])
+    changed = string_change_scan(displace_reflection=True)
+    baseline = string_change_closed()
+    require(changed[0] == baseline[0] and changed[2:] == baseline[2:] and
+            changed[1][0] == 0 and changed[1][1] > 0, 'isolated skew defect')
+    test(perturbations, 'omit_superadjoint', 'skew correction', verify_change, changed)
+
+    # These perturbations supply incorrect results directly to validators.
     test(perturbations, 'forget_divided_boundary', 'divided edge', verify_edge, 17, [])
     test(perturbations, 'reverse_top_repair', 'divided edge', verify_edge, 19, [[6, 0, 5, 924]])
     test(perturbations, 'negative_frame_slot', 'frame orientation',
          check_tree_counts, [0, 0, 0, 120, -120, 120], [96, 144])
     test(perturbations, 'reuse_first_tree', 'sibling incidence',
          check_tree_counts, [0, 0, 0, 120, 120, 120], [96, 96])
-    changed = string_change_closed()
-    changed[1][1] = 1
-    test(perturbations, 'omit_superadjoint', 'skew correction', verify_change, changed)
     test(perturbations, 'keep_regular_string', 'sixth iterate', verify_change,
          [[[7, 6, 5, 4, 3, 2, 1, 0]]*2, [0, 0], 0, 2])
     test(perturbations, 'forget_one_level', 'two-level drop', verify_drop, 17, 6)
@@ -4605,12 +4620,13 @@ def main(args):
     print('Flags 65520 (32768 of length 15) | comparison envelopes', len(record['comparison']))
     print('Koszul strands 729 | bit relations', record['bits'], '| weight tests', record['weight_tests'])
     print('Covering profiles 162 | degree-five Gram determinant', record['Gram'][-2][1])
-    print('Kernel telescopes (17,19,23)', record['telescopes_at_seventeen'][0],
-          record['conditional_at_nineteen'][0], record['telescopes'][0])
+    print('Uniform telescopes (17,19,23) | nonzero high-power terms',
+          record['telescopes_at_seventeen'][0], record['conditional_at_nineteen'][0],
+          record['telescopes'][0], '| 19 conditional')
     results = record['extensions']
-    print('Divided Pascal edges', results['paired']['edges'][1][1][0][-1],
+    print('Divided Pascal edges (17,19)', results['paired']['edges'][1][1][0][-1],
           results['tails'][1][0][-1], '| trace', results['paired']['checks']['six_trace'])
-    print('Five-slot trace', sum(results['trace5']), '| curved charts',
+    print('Five-slot trace', sum(results['trace5']), '| curved chart samples',
           sum(len(x) for _, x in results['block_charts']))
     print('Middle insertions', results['middle'][0], '| two-level drops',
           *(r[3] for r in results['drop']))

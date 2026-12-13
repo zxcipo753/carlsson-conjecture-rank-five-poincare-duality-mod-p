@@ -96,10 +96,14 @@ The default runs both calculation routes and compares their canonical JSON byte 
 
 - The verifier computes integral Gram determinants for symplectic contraction and checks degree-six Smith invariants and modular ranks. In degree five and rank eight, it also computes $|\det C|=256$ directly and checks $\det(C^{\mathsf t}C)=65536$.
 - It checks cup-tree and determinant-insertion signs, the bar-cochain sign conversion, cyclic cone and bit identities, and the coefficients in the telescoping sums. It enumerates covering incidence profiles and checks length and exponent bounds, including the one-layer restored estimate and the three-leg cyclic estimate.
-- The two routes expand the alternating-form identity by minors and matchings. They compute the middle-degree insertion identity by ordered tuples and by bit operations. They check the divided Pascal coefficients $-462$ and $-924$, the trace coefficients $-48$ and $360$, the skew change of an eight-string, and the two-level drop estimates at 17 and 19.
+- The two routes expand the alternating-form identity by minors and matchings. They compute the middle-degree insertion identity by ordered tuples and by bit operations. They check a matrix model of the skew change of an eight-string and the two-level drop estimates at 17 and 19. Tracking frame positions under substitution checks the trace signs in $-48$ and $360$. Sums of squared permutation signs check only factorials.
+- The uniform telescope counts $13,15,17$ at $p=17,19,23$ are the numbers of nonzero terms in the expanded high-power identity $\nu B^w-A^w\nu$ before applying the vanishing hypotheses. Each count includes $w+1$ input terms and one output term. The uniform case $(p,r,w)=(19,6,13)$ is conditional on $A^6Z=0$ on both kernels. Section 26 uses $A^7Z=0$ and $A^6T'=0$ with the second input in $T'$, and the sum for $\Psi$ ends at 11. The next output line gives the divided Pascal edges separately, $-462$ at 17 and $-924$ for this one-sided calculation at 19.
+- The 36 curved charts sample one normal form for $p=5,7,11,13$ and $2\le s<m=p+2$. They check ranks $(s,r,m,m)$ with $r=m+1-s$. Section 15 excludes the endpoint $s=m$, or $r=1$, analytically using the flag inequality.
 - The paper proves the flat-block divisor height argument, rank-two bundle splitting, $\det J=1$ and homotopy convergence analytically. The printed Betti rows are regression checks conditional on the analytic exclusions. One route records the stated rows and the other applies the exclusions in increasing parity size.
 
-The 33 structural tests pass inadmissible inputs to validators. The 19 perturbation tests change formulas, coefficients or matrices, for example by clamping a negative residual degree to zero or erasing a column of the contraction matrix. Each test must trigger its designated diagnostic. The 113 named regression guards test predicates directly and are counted separately. The digest covers the canonical record, including the three lists of check names.
+The 33 structural tests pass inadmissible inputs to validators. Of the 19 perturbation tests, eight feed prepared incorrect results to validators, such as a reversed Pascal edge or an incorrect frame count. The other eleven compute with altered formulas, coefficients or matrices. For example, `omit_superadjoint` displaces the reflected link in the matrix constructor and recomputes the power ranks and skew defect. The ranks stay unchanged and the validator rejects the nonzero defect with `skew correction`.
+
+Each rejection must trigger its designated diagnostic. The 113 named regression guards test predicates directly and are counted separately. The digest covers the canonical record, including the three lists of check names. The printed summary is outside the digest. Some counts, including the cup-tree count, are printed as constants after the program checks them.
 
 ```text
 Rank five | exact finite checks
@@ -114,9 +118,9 @@ Cup trees 32040 | determinant insertions 25920 | shuffle paths 923
 Flags 65520 (32768 of length 15) | comparison envelopes 42
 Koszul strands 729 | bit relations 9216 | weight tests 6530
 Covering profiles 162 | degree-five Gram determinant 65536
-Kernel telescopes (17,19,23) 13 15 17
-Divided Pascal edges -462 -924 | trace 360
-Five-slot trace -48 | curved charts 36
+Uniform telescopes (17,19,23) | nonzero high-power terms 13 15 17 | 19 conditional
+Divided Pascal edges (17,19) -462 -924 | trace 360
+Five-slot trace -48 | curved chart samples 36
 Middle insertions 1960 | two-level drops 7 8
 Named rejections | structural 33 | perturbations 19
 Named regression guards 113
