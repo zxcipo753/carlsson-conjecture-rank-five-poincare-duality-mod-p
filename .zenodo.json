@@ -3,7 +3,7 @@
   "upload_type": "publication",
   "publication_type": "preprint",
   "publication_date": "2026-12-13",
-  "version": "2.1.0",
+  "version": "3.0.0",
   "access_right": "open",
   "license": "CC-BY-4.0",
   "creators": [
@@ -16,7 +16,7 @@
       "orcid": "0009-0008-3096-1669"
     }
   ],
-  "description": "For every prime p ≥ 23, a free continuous action of (ℤ/p)⁵ on a nonempty connected finite CW complex or a closed connected topological manifold with mod-p Poincaré duality forces total mod-p Betti number at least 32. The same conclusion holds at p ≥ 7 when 3l − 2 < p, where l is the sum of the Loewy lengths of the cohomology groups. Without duality the bound is 22 for p ≥ 17. At p = 17 and 19 duality increases the bound to 26. At p = 3, 5, 7, 11 and 13 the bounds in both settings are 10, 14, 16, 18 and 20, respectively. With duality, the bound 32 holds at all odd primes in formal dimension at most three, with a stronger bound of 52 in dimension three. It also holds when the covering Bocksteins in five independent directions lie in the span of products of the covering characters, or in four directions for p ≥ 11. Five directions suffice without duality for p ≥ 5. The finite-group comparison adds a cyclic coordinate, bounds products of operators by cuts in a flag, and resolves the image and quotient of a square-zero homology action separately. With the spectator coordinates restored, a one-layer resolution gives a Leibniz defect of index drop at least p − 2. The cyclic comparison counts the exponents on both inputs and the output, giving drop at least nine for two layers at p = 23. At 23 the exterior coefficient of the binary map cancels the obstruction on kernel classes. For five-torus actions with finite total Borel cohomology in characteristic zero or at least seven, the bounds are 32 with duality and 22 without it. Both bounds of 32 are sharp. The algebraic proof uses a binary chain map over five polynomial variables and a symmetric form on the even kernel bundle.",
+  "description": "For a free continuous action of (ℤ/p)⁵ on a nonempty connected finite CW complex or closed connected topological manifold, the total mod-p Betti number is at least 32 under mod-p Poincaré duality for every prime p ≥ 17, and at least 26 without duality in this range. The bound 32 is attained by translations on the five-torus. At p = 3, 5, 7, 11 and 13 the general lower bounds are 16, 18, 22, 24 and 24. In odd highest degree the bound is 26 at 13 and also at 11 with duality. In even formal dimension duality gives 20 at five and 24 at seven. Polynomial presentations of the parity kernels, exterior powers of alternating forms and relations of the unit give rank at least 26 for nonnegatively graded minimal free differential modules with finite nonzero homology and a chain product unital on the fiber over five polynomial variables in characteristic zero or at least five. This yields the same Betti bound for five-torus actions with finite total Borel cohomology. With duality the torus bound is 32 in characteristic zero or at least seven. For finite groups a paired cyclic reduction and a resolution with two filtration levels control the obstruction to transporting cup products.",
   "keywords": [
     "toral rank conjecture",
     "Carlsson's conjecture",
