@@ -10523,9 +10523,9 @@ cycles, a rank-one prefix forbidden by compression, or eight odd
 images in a plane containing the unit. Such a plane costs two
 generators, saving six against four. Thus \(t_E=t_O=5\) or \(6\).
 
-In either case the only even polynomial cycle reduction is the unit line, the first two odd
-columns are \(f_i1\) with nonzero coprime coefficients, and no odd coordinate is a cycle. In
-odd dimension we will use the stronger consequence of symplectic contraction in
+In either case the only even polynomial cycle reduction is the unit line, and the first two odd
+columns are \(f_i1\) with nonzero coprime coefficients. In
+odd dimension we also use that no odd coordinate is a cycle, together with the stronger consequence of symplectic contraction in
 Section~\ref{sec:secondodd},
 \begin{equation}\label{eq:interrupt5}
  \ker(Q:S F_1\to S F_0)
@@ -11101,11 +11101,13 @@ Lemma~\ref{lem:leastodd} gives
                   \quad\text{in }H^4(U,\Lambda^5 V_0).
 \]
 Here \(c\) is the first connection of 1. That result only uses the paired flag at \((7,7)\) and
-the least degree, without a product. In odd dimension use the representative of
-Section~\ref{sec:pivoterrors} and the primitive \(b_*\), or in Section~\ref{sec:uniterrors} a
-least odd cycle and the contraction isomorphism on \(T\). Existence of a least class follows
-from nonzero finite length. In every case write \(v_0\) for the chosen local primitive and
-\(c_0=\partial_C v_0\).
+the least degree, without a product. In odd dimension take a representative of a nonzero
+least-degree odd homology class in the saturated-lift branch of Section~\ref{sec:pivoterrors}
+together with the three-cochain primitive \(b_*\) satisfying
+\(\partial_C b_*=c_0^{\wedge4}\wedge z\) and \(\iota_\epsilon b_*=0\), or in
+Section~\ref{sec:uniterrors} a least odd cycle and the contraction isomorphism on \(T\).
+Existence of a least class follows from nonzero finite length. In every case write \(v_0\) for
+the chosen local primitive and \(c_0=\partial_C v_0\).
 
 Use exterior products of these vectors with differential \(\iota_\epsilon\), where
 \(Qx=\epsilon(x)1\). In the total differential \(\partial_C+(-1)^j\iota_\epsilon\) on \Cech{}
@@ -11114,12 +11116,12 @@ index \(j\), a primitive of \(z\) is
                 \sum_{j=0}^3 (-1)^{j(j-1)/2}
                   v_0\wedge c_0^{\wedge j}\wedge z
 \]
-with its final \Cech{} difference cancelled by subtracting the above three-cochain primitive of
-\(c_0^{\wedge4}\wedge z\). The added cochain uses cycles only. The signs follow by contraction
-of the leading slot. In~\eqref{eq:interrupt8} take the first column, using the ordinary
-alternating inclusion divided by the factorial of the arity, through five. The powers
-\(Z^{10}\) vanish on these exterior inputs by Sections~\ref{sec:evenerrors}
-and~\ref{sec:pivoterrors}. Iterating~\eqref{eq:interrupt8} now gives the chain identity on
+with its final \Cech{} difference \(-c_0^{\wedge4}\wedge z\) cancelled by adding the
+three-cochain primitive \(b_*\) (which uses cycles only, so \(\iota_\epsilon b_*=0\)). The
+signs follow by contraction of the leading slot. In~\eqref{eq:interrupt8} take the first
+column, using the ordinary alternating inclusion divided by the factorial of the arity, through
+five. The powers \(Z^{10}\) vanish on these exterior inputs by Sections~\ref{sec:evenerrors},
+\ref{sec:uniterrors} and~\ref{sec:pivoterrors}. Iterating~\eqref{eq:interrupt8} now gives the chain identity on
 precisely these inputs, since each first-column error was proved zero and each subtracted Hom
 boundary has square-zero differential. On inserting a unit the ordered formulas delete that
 slot. Indeed its multiplication has identity matrix with zero letter, and the homotopy with
@@ -11397,8 +11399,10 @@ It follows that the order of \(f\) is one, and \(g\) has order at least \(p-1\).
  \quad (j\le p+1,\ \text{long height of }G_j\le p).
 \end{equation}
 Indeed \(F_1\) is killed by \(P,C\). If it is pure long, \(F_2\) has short projection killed by
-\(z\), which \(P\) maps into \(H'_1\). On the other side the long output \(H_1\) disappears,
-and the short bottom disappears too, proving the rank claim. If \(F_1\) has a nonzero short
+\(z\), which \(P\) maps into \(H'_1\). On the other side write \(S'_1\subset S'_2\) for the
+short-string flag; since \(Q(H'_p+S'_1)\subset H_1\) and \(G_j\subset H'_p+S'_2\), the image
+\(QG_j\) modulo \(F_1=H_1\) factors through a space of dimension at most one, proving the rank
+claim. If \(F_1\) has a nonzero short
 projection, \(P\) kills the pure short bottom because it kills \(H_1\). Hence it maps the whole
 short string into \(H'_1\). The long projection of \(F_2\) has height at most two, which proves
 the first inclusion. In this case the short projection of \(G_j\) is confined to the short
@@ -13191,7 +13195,7 @@ in the text.
 
 For Sections~\ref{sec:oddtail}--\ref{sec:descendedends} the
 program checks the two tenth-power tail coefficients, the translated
-divided sums and the loss and path bounds. To see the significance of the first test,
+divided sums and the loss consequences of the supplied path caps. To see the significance of the first test,
 take active strings of lengths eight and six, and two alternating slots on a six-string.
 Index each string from zero in the direction of the shift.
 Either correction \((6,5)\) or \((7,4)\) leaves one active step to reach
@@ -13208,9 +13212,10 @@ permutations. Section~\ref{sec:evenfinished13} uses the exterior
 argument and does not depend on this trace.
 
 For Sections~\ref{sec:mergedorder} and~\ref{sec:inverseforms} the
-program enumerates the reflected words, including those ruled out
-by later rank tests. It pairs each word with every row and spare
-partition in~\eqref{eq:merged2}. Branch counts distinguish the
+program enumerates every reflected word, including those ruled out
+by later rank tests, crossed with every row and spare
+partition in~\eqref{eq:merged2}, and compares the resulting branch
+records under the listed analytic tests. Branch counts distinguish the
 possible intersection dimensions and the corresponding exclusion.
 The walks describe the increments of the two spare dimensions,
 and the interval patterns check the numerical packing bounds.
@@ -13218,12 +13223,14 @@ In the default run the complete word records agree before their
 digests enter the canonical summary. Eleven field models test the
 matrix identities. Where the alternating correction applies, the
 two routes use the sum in~\eqref{eq:merged8} and a recursion,
-respectively, with four choices of splitting. Exterior basis
-calculations check the contractions in ranks four and six. A
+respectively, across four chosen shears per alternating model.
+Exterior basis calculations over \(\F_{101}\) check the contraction
+identities in ranks four and six. A
 further \(124\) named negative controls test these calculations.
-The enumeration certifies coverage of the finite cases. The proofs
-of constant rank, independence of the splitting and nonvanishing of
-the fourth connection are given above.
+The finite enumeration checks the displayed reflected-word and branch
+tables under the analytic exclusions proved above; the proofs
+of constant rank, independence of the splitting, bundle gluing and nonvanishing of
+the fourth connection are given in the text.
 
 \begin{center}
 \begin{minipage}{.99\linewidth}
@@ -13402,17 +13409,17 @@ D.~Kraines,
 \bibitem{PW4}
 Q.~Peng and P.~Wu,
 Halperin's Toral Rank Conjecture in Rank Four,
-Zenodo preprint, 2026, \doi{10.5281/zenodo.25132063}{doi:10.5281/zenodo.25132063}.
+Zenodo preprint, 2026, \doi{10.5281/zenodo.25142216}{doi:10.5281/zenodo.25142216}.
 
 \bibitem{PW5}
 Q.~Peng and P.~Wu,
 Halperin's Toral Rank Conjecture in Rank Five for Poincar\'e Duality and General Spaces,
-Zenodo preprint, 2026, \doi{10.5281/zenodo.25139448}{doi:10.5281/zenodo.25139448}.
+Zenodo preprint, 2026, \doi{10.5281/zenodo.25143300}{doi:10.5281/zenodo.25143300}.
 
 \bibitem{PWmod}
 Q.~Peng and P.~Wu,
 The Mod-\(p\) Toral Rank Conjecture and Carlsson's Conjecture in Rank Four,
-Zenodo preprint, 2026, \doi{10.5281/zenodo.25138882}{doi:10.5281/zenodo.25138882}.
+Zenodo preprint, 2026, \doi{10.5281/zenodo.25141815}{doi:10.5281/zenodo.25141815}.
 
 \bibitem{Puppe}
 V.~Puppe,

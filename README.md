@@ -82,7 +82,7 @@ Thus one parity alone gives 32. Measure $D$ after shifting the lowest fiber degr
 - **Part III** constructs the cyclic comparison. The arguments without duality use the two ends of the ordered flag and a linear test after descent. For the duality bounds, the five final sections treat the tenth-power error at eleven, the exterior obstruction at thirteen, the remaining descended cuts at eleven, the merged order on the two parities, and the inverse pairings and alternating form. The proof of Theorems B and 1.2 closes Part III.
 - **Part IV** proves the covering criteria by contraction into cyclic norm images, treats characteristic two, and separates the remaining cases from the finite calculations.
 
-The weight arrays originate in [the rational rank-five paper](https://doi.org/10.5281/zenodo.25139448). The cyclic comparison and the norm estimate for a plane build on [the rank-four paper](https://doi.org/10.5281/zenodo.25138882).
+The weight arrays originate in [the rational rank-five paper](https://doi.org/10.5281/zenodo.25143300). The cyclic comparison and the norm estimate for a plane build on [the rank-four paper](https://doi.org/10.5281/zenodo.25141815).
 
 ## Reproducing the finite calculations
 
@@ -101,9 +101,9 @@ Invalid arguments give a usage message on standard error and exit status 2. The 
 
 The verifier checks the three weight arrays with denominators 210, 45 and 130, every allowed arrow, and the margins for all 1,822 and 1,792 tuples in the two degree ranges. Other checks include the rank-eight determinant of absolute value 256, alternating-form identities, word calculations, the scalar divided-difference and common-translation identities used in the two-copy argument, curved block examples and covering profiles. The uniform calculation at 19 assumes $A^6Z=0$ on both kernels. The one-sided argument uses $A^7Z=0$ and $A^6T'=0$ with the second input in $T'$.
 
-For the descended cases, the program checks the two tail coefficients, signed permutations giving $720\equiv5\pmod{13}$, path lengths, positive losses and divided sums. The proof at thirteen uses exterior operations independently of the trace.
+For the descended cases, the program checks the two tail coefficients, signed permutations giving $720\equiv5\pmod{13}$, loss consequences of the supplied path caps, and divided sums. The proof at thirteen uses exterior operations independently of the trace.
 
-The reflected words are paired with the twelve choices at eleven and the six at seven. The program checks the resulting finite branches, walks and balanced interval patterns. Eleven field models test the matrix identities. Where the correction applies, a direct formula and a recursion calculate $K_A$ in four charts. Exterior basis computations test symplectic contraction in ranks four and six.
+The reflected words are crossed with the twelve choices at eleven and the six at seven. The program compares the resulting finite branch records under the listed analytic tests, along with walks and balanced interval patterns. Eleven field models test the matrix identities. Where the correction applies, a direct formula and a recursion calculate $K_A$ across four chosen shears per alternating model. Exterior basis computations over $\mathbb F_{101}$ test the symplectic contraction identities in ranks four and six.
 
 The printed bounds are regression checks conditional on the analytic exclusions. The paper proves the bundle, transfer and topological arguments. The controls comprise 33 structural inputs, 19 perturbations, 113 regression guards, 672 additional mutations and 124 named negative controls for the merged order and its algebraic tests. Each rejection requires its designated diagnostic.
 
