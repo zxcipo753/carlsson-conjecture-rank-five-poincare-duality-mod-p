@@ -12,19 +12,41 @@ import itertools
 import json
 import math
 import sys
-from collections import Counter, defaultdict
-from itertools import combinations, combinations_with_replacement, permutations, product
-from functools import lru_cache
-from math import comb, factorial, gcd, isqrt
 
 
-class Rejected(RuntimeError):
-    pass
+class Counts(dict):
+    """Integer multiplicities with zero off the recorded support."""
+
+    def __init__(self, entries=()):
+        if isinstance(entries, dict):
+            dict.__init__(self, entries)
+        else:
+            for item in entries:
+                self[item] = self.get(item, 0) + 1
+
+    def __missing__(self, key):
+        return 0
+
+    def subtract(self, other):
+        for key, value in other.items():
+            self[key] -= value
+
+
+def memoize(fn):
+    cache = {}
+
+    def lookup(*args):
+        if args not in cache:
+            cache[args] = fn(*args)
+        return cache[args]
+
+    lookup.cache_clear = cache.clear
+    return lookup
 
 
 def require(condition, tag):
     if not condition:
-        raise Rejected(tag)
+        raise ValueError(tag)
 
 
 def canonical(value):
@@ -36,7 +58,7 @@ def digest(value):
     return hashlib.sha256(canonical(value)).hexdigest()
 
 
-regression_guards = set()
+regression_guards = {}
 calculations = []
 
 
@@ -48,11 +70,17 @@ def reject(name, claim):
     """Guard against a false claim, including arithmetic boundary cases."""
     require(name not in regression_guards, "duplicate regression guard")
     require(not claim, name)
-    regression_guards.add(name)
+    try:
+        require(claim, name)
+    except ValueError as exc:
+        require(type(exc) is ValueError and exc.args == (name,), "guard diagnostic " + name)
+        regression_guards[name] = None
+    else:
+        raise ValueError("accepted false alternative " + name)
 
 
 def prime(n):
-    return n > 1 and all(n % d for d in range(2, isqrt(n) + 1))
+    return n > 1 and all(n % d for d in range(2, math.isqrt(n) + 1))
 
 
 PRIMES = tuple(n for n in range(2, 152) if prime(n))
@@ -61,7 +89,7 @@ FIELDS = CYCLIC_FIELDS + (97,)
 
 
 def factor(n):
-    result = Counter()
+    result = Counts()
     k = 2
     while k * k <= n:
         while n % k == 0:
@@ -94,9 +122,9 @@ def sign(seq):
     return inversion_sign(tuple(seq))
 
 
-@lru_cache(maxsize=4096)
+@memoize
 def inversion_sign(seq):
-    return (-1) ** sum(a > b for a, b in combinations(seq, 2))
+    return (-1) ** sum(a > b for a, b in itertools.combinations(seq, 2))
 
 
 def det(matrix):
@@ -162,27 +190,27 @@ def wedge_step(n, v, add):
 
 
 def composed(n, v, first):
-    return Counter(y for x in wedge_step(n, v, first)
+    return Counts(y for x in wedge_step(n, v, first)
                    for y in wedge_step(n, x, not first))
 
 
 def lefschetz():
     for n in (3, 4, 5):
-        blocks = defaultdict(list)
+        blocks = {}
         for v in range(1 << (2 * n)):
             j = bin(v).count("1")
             down = composed(n, v, False)
             up = composed(n, v, True)
             up.subtract(down)
-            require(all(up[x] == (n - j if x == v else 0) for x in set(up) | {v}),
+            require(all(up[x] == (n - j if x == v else 0) for x in (*up, v)),
                   "symplectic commutator")
             if j == 6:
                 key = tuple(v >> (2 * i) & 3 if (v >> (2 * i) & 3) in (1, 2)
                             else 0 for i in range(n))
-                blocks[key].append(v)
+                blocks.setdefault(key, []).append(v)
         diags = []
         determinant = 1
-        ranks = Counter()
+        ranks = Counts()
         for group in blocks.values():
             mat = [[composed(n, v, False)[w] for w in group] for v in group]
             a = det(mat)
@@ -196,18 +224,18 @@ def lefschetz():
             powers = sorted(p ** factor(d).get(p, 0) for d in diags)
             values = [x * y for x, y in zip(values, powers)]
         fac = factor(determinant)
-        require(len(values) == comb(2 * n, 6), "exterior dimension")
+        require(len(values) == math.comb(2 * n, 6), "exterior dimension")
         require(fac == {3: {3: 1}, 4: {2: 28, 3: 1}, 5: {2: 88, 3: 2}}[n],
               "symplectic determinant factors")
         expected = {3: {3: 1}, 4: {1: 1, 2: 26, 12: 1}, 5: {1: 166, 4: 43, 36: 1}}
-        require(dict(Counter(values)) == expected[n], "invariant factors")
+        require(dict(Counts(values)) == expected[n], "invariant factors")
         require(all(any(x % d == 0 for x in values) for d in diags), "Smith exponents")
         for p in PRIMES:
             require(ranks[p] == sum(bool(x % p) for x in values), "rank from Smith")
             require((ranks[p] == len(values)) == (determinant % p != 0), "Gram rank")
             if p in fac:
                 reject("invert-LK-rank-%d-mod-%d" % (2 * n, p), ranks[p] == len(values))
-        record("LK", 2 * n, "det", determinant, fac, "Smith", dict(Counter(values)),
+        record("LK", 2 * n, "det", determinant, fac, "Smith", dict(Counts(values)),
               "ranks(2,3,5,7)", [ranks[p] for p in PRIMES[:4]])
 
 
@@ -216,7 +244,7 @@ def compact(a):
 
 
 def add(*terms):
-    out = Counter()
+    out = Counts()
     for a, c in terms:
         for b, v in a.items():
             out[b] += c * v
@@ -224,11 +252,11 @@ def add(*terms):
 
 
 def exterior(a, b):
-    out = Counter()
+    out = Counts()
     for (i, x), u in a.items():
         for (j, y), v in b.items():
             z = i + j
-            if len(z) == len(set(z)):
+            if len(z) == len(dict.fromkeys(z)):
                 out[tuple(sorted(z)), tuple(sorted(x + y))] += sign(z) * u * v
     return compact(out)
 
@@ -253,7 +281,7 @@ def volume_dual(a):
 def hitchin():
     indices = tuple(range(6))
     vol = {(indices, ()): 1}
-    forms = list(combinations(indices, 3))
+    forms = list(itertools.combinations(indices, 3))
     phi = {(z, (j,)): 1 for j, z in enumerate(forms)}
     t = [insert(phi, i) for i in indices]
     kv = [exterior(a, phi) for a in t]
@@ -278,7 +306,7 @@ def hitchin():
            insert_vector(t[0], K[1]))
     def alternating(f):
         return all(f.get((i, j, k), 0) == -f.get((j, i, k), 0) ==
-                   -f.get((i, k, j), 0) for i, j, k in product(indices, repeat=3))
+                   -f.get((i, k, j), 0) for i, j, k in itertools.product(indices, repeat=3))
     reject("repeated-form-slot", alternating({(1, 1, 2): 1}))
     reject("unskewed-form-slot", alternating({(1, 2, 3): 1, (2, 1, 3): 1}))
     # Coefficientwise check of the contraction against a symmetric tensor.
@@ -295,7 +323,7 @@ def hitchin():
     record("Hitchin: 20 indeterminates, 216 centroid triples, 36 quadratic pairs, 126 beta units")
 
 
-@lru_cache(None)
+@memoize
 def trees(seq):
     if len(seq) == 1:
         return (seq[0],)
@@ -305,25 +333,26 @@ def trees(seq):
 
 def evaluate(tree):
     if isinstance(tree, int):
-        return (int(tree >= 4), int(tree < 4), 1)
+        return (1, 0, 1) if tree >= 4 else (0, 1, 1)
     u, q, s = evaluate(tree[0])
     v, r, t = evaluate(tree[1])
-    return (u + v, q + r, s * t * (-1) ** (u * r))
+    return (u + v, q + r, -s * t if u & r & 1 else s * t)
 
 
 def alternation():
     count = 0
     for n in (4, 5, 6):
-        for order in permutations(range(n)):
+        for order in itertools.permutations(range(n)):
             flip = sign([i for i in order if i < 4]) * sign([i for i in order if i >= 4])
+            target = (n - 4, 4, sign(order))
             for tree in trees(order):
                 odd, cech, value = evaluate(tree)
-                require((odd, cech, flip * value) == (n - 4, 4, sign(order)), "tree sign")
+                require((odd, cech, flip * value) == target, "tree sign")
                 count += 1
         trees.cache_clear()
     positions = [0] * 6
     shuffles = 0
-    for seq in permutations(range(6)):
+    for seq in itertools.permutations(range(6)):
         j = seq.index(5)
         if j < 3:
             require(sum(i < 4 for i in seq[:3]) in (1, 2), "loop line")
@@ -339,13 +368,13 @@ def alternation():
             require(bool(n % p) == (p > 5), "alternation primes")
             if p < 7:
                 reject("nonzero-%d-mod-%d" % (n, p), n % p)
-    # Separate of the chosen bracketing, each full alternant has this value.
+    # Every bracketing gives the same full alternant.
     for p in (3, 5):
-        for c in product(range(p), repeat=3):
+        for c in itertools.product(range(p), repeat=3):
             require(sum(i * j for i, j in zip(c, (360, 720, 30))) % p == 0,
                   "span of three coefficients")
     reject("wrong-block-sign", sum(positions) == positions[3] - positions[4] + positions[5])
-    reject("self-loop-counted", sum(positions) == factorial(6))
+    reject("self-loop-counted", sum(positions) == math.factorial(6))
     require(count == 32040, "binary tree count")
     record("cup trees", count, "signed trace", positions, "shuffles", shuffles)
 
@@ -364,22 +393,28 @@ def geometry():
             dims = [len(a) - ranks[i] - ranks[i + 1] for i, a in enumerate(basis)]
             require(dims == [int(not negative), 0, 0, 0, int(negative == 31)], "Cech support")
     insertions = 0
-    for i, j in product(range(6), repeat=2):
-        for seq in permutations(range(6)):
+    for seq in itertools.permutations(range(6)):
+        orientation = sign(seq)
+        for i, j in itertools.product(range(6), repeat=2):
             insertions += 1
             a = seq.index(j)
             replaced = seq[:a] + (i,) + seq[a + 1:]
-            lhs = sign(replaced) if len(set(replaced)) == 6 else 0
-            require(lhs == int(i == j) * sign(seq), "determinant insertion")
-    pairs = list(combinations(range(5), 2))
-    images = [[int((i, j) == u) - int((j, i) == u) for u in product(range(5), repeat=2)]
+            lhs = sign(replaced) if len(dict.fromkeys(replaced)) == 6 else 0
+            require(lhs == int(i == j) * orientation, "determinant insertion")
+    pairs = list(itertools.combinations(range(5), 2))
+    images = [[int((i, j) == u) - int((j, i) == u) for u in itertools.product(range(5), repeat=2)]
               for i, j in pairs]
+    pattern = [(i, j, sign(a+b), 10-sum(a+b)) for i, a in enumerate(pairs)
+               for j, b in enumerate(pairs) if len(dict.fromkeys(a+b)) == 4]
     for p in FIELDS:
         require(rank(images, p) == 10, "independent pair images")
-        for coeff in product((-1, 0, 1), repeat=5):
-            mat = [[sign(a + b) * coeff[10 - sum(a + b)] if len(set(a + b)) == 4 else 0
-                    for b in pairs] for a in pairs]
-            require(rank(mat, p) == 6 * int(any(coeff)), "four-form rank")
+    for coeff in itertools.product((-1, 0, 1), repeat=5):
+        mat = [[0]*10 for _ in pairs]
+        for i, j, orientation, slot in pattern:
+            mat[i][j] = orientation * coeff[slot]
+        expected_rank = 6 * int(any(coeff))
+        for p in FIELDS:
+            require(rank(mat, p) == expected_rank, "four-form rank")
     reject("dependent-primitives", rank(images[:-1] + [images[0]], 7) == 10)
     pair_rank = rank(images, 7)
     reject("too-small-radical", pair_rank - rank(mat, 7) <= 3)
@@ -393,7 +428,7 @@ def involutions():
     # contractible pairs. Obtain the eigenspace dimensions by elimination.
     deg = (0, 2, 4, 1, 0, 1, 1, 2)
     arrow = {4: 5, 6: 7}
-    pairs = list(product(range(len(deg)), repeat=2))
+    pairs = list(itertools.product(range(len(deg)), repeat=2))
     dim = len(pairs)
     swap = [[0] * dim for u in pairs]
     d = [[0] * dim for u in pairs]
@@ -404,18 +439,20 @@ def involutions():
         if b in arrow:
             d[i][pairs.index((a, arrow[b]))] += (-1) ** deg[a]
     swapped = [pairs.index((b, a)) for a, b in pairs]
+    # Projection numerators are integral and independent of the field.
+    groups = [[i for i, (a, b) in enumerate(pairs) if deg[a]+deg[b] == q]
+              for q in range(9)]
+    projectors = {s: [[int(i == j) + s * row[j] for j in range(dim)]
+                      for i, row in enumerate(swap)] for s in (1, -1)}
     for p in FIELDS:
         half = pow(2, -1, p)
         euler = []
         for s in (1, -1):
-            dims = Counter()
-            arrows = Counter()
+            dims = Counts()
+            arrows = Counts()
             for q in range(9):
-                rows = [[(int(i == j) + s * swap[i][j]) * half % p
-                         for j in range(dim)]
-                        for i, (a, b) in enumerate(pairs) if deg[a] + deg[b] == q]
-                images = [[sum(x * d[i][j] for i, x in enumerate(row) if x) % p
-                           for j in range(dim)] for row in rows]
+                rows = [[x * half % p for x in projectors[s][i]] for i in groups[q]]
+                images = mm(rows, d, p)
                 require(all(all((s * z - row[swapped[j]] * swap[swapped[j]][j]) % p == 0
                               for j, z in enumerate(row)) for row in images), "flip chain map")
                 dims[q] = rank(rows, p)
@@ -425,25 +462,25 @@ def involutions():
             chi = sum((-1) ** i * a for i, a in enumerate(hd))
             require(chi == sum((-1) ** i * dims[i] for i in range(9)), "integer cancellation")
             euler.append(chi)
-        kos = sum(comb(5, j) * (-1) ** j * (-1) ** j for j in range(6))
+        kos = sum(math.comb(5, j) * (-1) ** j * (-1) ** j for j in range(6))
         require((euler[0] - euler[1]) * kos == 32 * (3 - 1), "integral eigen Euler")
     reject("field-trace-lift", kos * (euler[0] - euler[1]) % 7 == kos * (euler[0] - euler[1]))
     odd_square = pairs.index((3, 3))
     reject("unsigned-interchange-odd-square", swap[odd_square][odd_square] == 1)
-    reject("forget-exterior-negation", sum((-1) ** j * comb(5, j) for j in range(6)) == 32)
+    reject("forget-exterior-negation", sum((-1) ** j * math.comb(5, j) for j in range(6)) == 32)
     # Two Koszul copies and a triple contraction, even cohomology but smaller fiber.
     cols = [u & ~7 for u in range(32) if u & 7 == 7]
-    require(len(set(cols)) == 4, "triple contraction")
-    reject("automatic-even-Tor-collapse", 64 - 2 * len(set(cols)) == 64)
+    require(len(dict.fromkeys(cols)) == 4, "triple contraction")
+    reject("automatic-even-Tor-collapse", 64 - 2 * len(dict.fromkeys(cols)) == 64)
     record("involutions: integer Euler difference 64 including exterior factor, fields", FIELDS)
 
 
-@lru_cache(maxsize=None)
+@memoize
 def bits(mask):
     return tuple(i for i in range(mask.bit_length()) if mask & (1 << i))
 
 
-@lru_cache(None)
+@memoize
 def mult(a, b):
     return (0, 0) if a & b else (a | b, sign(bits(a) + bits(b)))
 
@@ -460,25 +497,27 @@ def pd_models():
             u, s = mult(a, b)
             return s * int(u == N - 1)
         gram = [[pairing(a, b) for b in words] for a in words]
-        for a, b in product(words, repeat=2):
-            x, s = mult(a, b)
-            y, r = mult(b, a)
+        products = [[mult(a, b) for b in words] for a in words]
+        differentials = [[diff(a, i) for i in range(5)] for a in words]
+        for a, b in itertools.product(words, repeat=2):
+            x, s = products[a][b]
+            y, r = products[b][a]
             require((x, s) == (y, r * (-1) ** (len(bits(a)) * len(bits(b)))), "graded symmetry")
+            parity = (-1) ** len(bits(a))
             for i in range(5):
-                u, c = diff(a, i)
-                v, e = diff(b, i)
-                e *= (-1) ** len(bits(a))
-                w, f = diff(x, i)
-                t, g = mult(u, b)
-                z, h = mult(a, v)
-                coeff = Counter()
-                coeff[w] += f * s
-                coeff[t] -= c * g
-                coeff[z] -= e * h
-                require(not compact(coeff), "Koszul derivation")
-                require(c * pairing(u, b) + e * pairing(a, v) == 0, "chain adjoint")
+                u, c = differentials[a][i]
+                v, e = differentials[b][i]
+                e *= parity
+                w, f = differentials[x][i]
+                t, g = products[u][b]
+                z, h = products[a][v]
+                coeff = {w: f * s}
+                coeff[t] = coeff.get(t, 0) - c * g
+                coeff[z] = coeff.get(z, 0) - e * h
+                require(not any(coeff.values()), "Koszul derivation")
+                require(c * gram[u][b] + e * gram[a][v] == 0, "chain adjoint")
         for a in words:
-            for i, j in product(range(5), repeat=2):
+            for i, j in itertools.product(range(5), repeat=2):
                 u, c = diff(a, i)
                 v, e = diff(a, j)
                 require(c * diff(u, j)[1] + e * diff(v, i)[1] == 0, "Koszul square")
@@ -516,7 +555,7 @@ def homotopies():
     # First factor of K tensor Lambda(v), with d(e)=t. Calculations are
     # polynomial identities, represented by (basis word, exponent of t).
     def linear(f, x):
-        a = Counter()
+        a = Counts()
         for (u, d), c in x.items():
             for (v, h), z in f(u).items():
                 a[v, d + h] += c * z
@@ -556,7 +595,7 @@ def homotopies():
                    (linear(lambda t: primitive(t, b, c), x), 1),
                    (linear(lambda t: primitive(a, t, c), y), parity(a)),
                    (linear(lambda t: primitive(a, b, t), z), parity(a) * parity(b)))
-    for a, b in product(range(4), repeat=2):
+    for a, b in itertools.product(range(4), repeat=2):
         require(add((nu(b, a), flip(a, b)), (nu(a, b), -1)) ==
               boundary(hflip, a, b), "commutativity primitive")
         for c in range(4):
@@ -577,19 +616,19 @@ def homotopies():
 
 
 def log_terms(p):
-    return {(a, p - a): (-comb(p, a) // p) % p for a in range(1, p)}
+    return {(a, p - a): (-math.comb(p, a) // p) % p for a in range(1, p)}
 
 
-@lru_cache(maxsize=None)
+@memoize
 def logarithm(p):
     # Expand log_{<p}(exp_{<p}(u) exp_{<p}(v)) in the two truncated variables.
-    coeff = Counter()
+    coeff = Counts()
     for j in range(1, p):
         for r in range(j + 1):
-            coeff[r] += (-1) ** (j + 1 + j - r) * comb(j, r) * pow(j, -1, p)
+            coeff[r] += (-1) ** (j + 1 + j - r) * math.comb(j, r) * pow(j, -1, p)
     powers = [[pow(r, j, p) for j in range(2 * p)] for r in range(p)]
     moments = [sum(coeff[r] * powers[r][j] for r in range(p)) % p for j in range(2 * p)]
-    inv = [pow(factorial(i), -1, p) for i in range(p)]
+    inv = [pow(math.factorial(i), -1, p) for i in range(p)]
     return compact({(a, b): moments[a + b] * inv[a] * inv[b] % p
                     for a in range(p) for b in range(p)})
 
@@ -606,19 +645,49 @@ def diagonal(p, jump):
     def plus(*xs):
         return clean(add(*xs))
     def times(x, y):
-        z = Counter()
+        # Terms of combined degree above 2p-2 vanish. Scan homogeneous
+        # rows in increasing degree so the whole tail can be skipped.
+        if not x or not y:
+            return {}
+        if len(x) > len(y):
+            x, y = y, x
+        parts = {}
+        for (c, d), j in y.items():
+            parts.setdefault(c+d, []).append((c, d, j))
+        rows = sorted(parts.items())
+        z = {}
         for (a, b), i in x.items():
-            for (c, d), j in y.items():
-                if a + c < p and b + d < p:
-                    z[a + c, b + d] += i * j
-        return clean(z)
+            limit = 2*p - 2 - a - b
+            for degree, row in rows:
+                if degree > limit:
+                    break
+                for c, d, j in row:
+                    if a+c < p and b+d < p:
+                        key = a+c, b+d
+                        z[key] = z.get(key, 0) + i*j
+        return {k: v % p for k, v in z.items() if v % p}
+    def ordinary_power(x, n):
+        result = one
+        for digit in bin(n)[2:]:
+            result = times(result, result)
+            if digit == '1':
+                result = times(result, x)
+        return result
+
     def powers(x):
+        # Split the polynomial into a low part and a square-zero tail.
+        # The latter starts in total degree p, beyond half the socle.
+        low = {k: v for k, v in x.items() if sum(k) < p}
+        tail = {k: v for k, v in x.items() if sum(k) >= p}
         entries = [one]
-        for k in range(p):
-            entries.append(times(x, entries[-1]))
+        prev = one
+        for n in range(1, p-1):
+            power = times(low, prev)
+            entries.append(plus((power, 1), (times(tail, prev), n)))
+            prev = power
         return entries
-    L = Counter(one)
-    R = Counter(one)
+    L = Counts(one)
+    R = Counts(one)
     for (a, b), coeff in log_terms(p).items():
         for j in range(a):
             L[a - 1 + (jump - 1) * j, b] += coeff * (-1) ** j
@@ -635,7 +704,7 @@ def diagonal(p, jump):
     right = powers(D)
     C0 = times(times(L, R), plus(*[(times(left[p - 2 - i], right[i]), (-1) ** i)
                                     for i in range(p - 1)]))
-    a, b, c = [powers(x)[p - 1] for x in (U, V, w)]
+    a, b, c = [ordinary_power(x, p - 1) for x in (U, V, w)]
     require(times(w, C0) == plus((times(R, a), 1), (times(L, b), -1)), "odd-odd target")
     require(plus((a, 1), (times(V, C0), -1)) == times(L, c), "odd-even target")
     require(plus((b, 1), (times(U, C0), 1)) == times(R, c), "even-odd target")
@@ -667,7 +736,7 @@ def cyclic():
         expected.update({(0, 1): 1, (1, 0): 1})
         require(actual == expected, "truncated logarithm")
         for a in range(p):
-            require(comb(p - 1, a) % p == (-1) ** a % p, "substitution expansion")
+            require(math.comb(p - 1, a) % p == (-1) ** a % p, "substitution expansion")
         # Degree and drop checks on cyclic translations.
         for n in range(13):
             w = lambda j: p * (j // 2) + j % 2
@@ -679,16 +748,16 @@ def cyclic():
             if n > 1:
                 require(w(n) - w(n - 2) == p, "polynomial drop")
                 require(sum(1 if j % 2 else p - 1 for j in (n, n - 1)) == p, "periodic square")
-    seen_pairs = set()
+    seen_pairs = {}
     for p in CYCLIC_FIELDS:
         second_jump = 2 if p == 3 else max(3, (p + 14) // 15)
         for jump in (p, second_jump):
             require((p, jump) not in seen_pairs, "duplicate diagonal pair")
-            seen_pairs.add((p, jump))
+            seen_pairs[(p, jump)] = None
             diagonal(p, jump)
     require(len(seen_pairs) == 2 * len(CYCLIC_FIELDS), "distinct diagonal pairs")
-    reject("degree-29-power-survives", comb(29, 14) % 29 != 0)
-    reject("degree-28-power-vanishes", comb(28, 14) % 29 == 0)
+    reject("degree-29-power-survives", math.comb(29, 14) % 29 != 0)
+    reject("degree-28-power-vanishes", math.comb(28, 14) % 29 == 0)
     reject("degree-23-log-shifts-vanish", log_terms(23)[11, 12] == 0)
     record("truncated logarithms", len(FIELDS), "diagonals", len(seen_pairs), "periodic indices 0..12")
 
@@ -717,7 +786,7 @@ def paths():
         for L in range(2, min(150, p)):
             require((L - 2) % (p - 2) != 0 or L == 2, "first unary arity")
     # Separately maximize the projected paths subject to the numerical caps.
-    bounds = set()
+    bounds = {}
     for m in range(4, 16):
         for p in PRIMES:
             if p < 37:
@@ -737,12 +806,12 @@ def paths():
             if total >= 2 * p - 2:
                 require(2 * p - 3 - (h - 1) + p - 2 > pair, "double weight mixed steps")
                 loss = max(sum(m - 1 if z == 0 else (h - 3 if z == 1 else h - 1) for z in changes)
-                           for changes in product(range(3), repeat=3) if sum(changes) <= 2)
+                           for changes in itertools.product(range(3), repeat=3) if sum(changes) <= 2)
                 require(2 * p - 3 > loss, "two parity changes")
-                bounds.add((loss, 2 * p - 3))
+                bounds[(loss, 2 * p - 3)] = None
     require((68, 71) in bounds, "endpoint double-weight check")
     # Verify possible arithmetic failures without inferring nonzero maps.
-    allowed = [(a, b, c) for a, b, c in product(range(14), repeat=3) if 1 + a + b + c == 37]
+    allowed = [(a, b, c) for a, b, c in itertools.product(range(14), repeat=3) if 1 + a + b + c == 37]
     require((12, 12, 12) in allowed, "37 permitted")
     reject("odd-skew-form-nondegenerate", det([[0, 1, 2], [-1, 0, 1], [-2, -1, 0]]) != 0)
     require(min(p for p in PRIMES if 2 * p - 3 > max(x for x, _ in bounds)) == 37,
@@ -753,13 +822,13 @@ def paths():
         v = [0] * 14 + [1]
         for j in range(14):
             v = [((i + 1) * v[i + 1]) % p for i in range(14)] + [0]
-        require(v[0] == factorial(14) % p != 0, "uniserial extreme")
+        require(v[0] == math.factorial(14) % p != 0, "uniserial extreme")
     record("bounds: pair=58, unary=88, ungrouped=40, grouped=37, double=68<71, p0=37,",
           "before grouping at 37:", len(allowed))
 
 
 def endpoint():
-    triples = {p: [(a, b, c) for a, b, c in product(range(13), repeat=3)
+    triples = {p: [(a, b, c) for a, b, c in itertools.product(range(13), repeat=3)
                    if a + b + c == p - 1] for p in (31, 37, 41)}
     require(triples[37] == [(12, 12, 12)] and not triples[41], "isolated endpoint")
     require((12, 12, 6) in triples[31], "31 obstruction")
@@ -767,7 +836,7 @@ def endpoint():
         b = 15 - a
         require(b < 12, "first odd cycle vanishing")
         if b < 4:
-            require(comb(b, 4) == 0 and factorial(4) % 37, "four-cup detection")
+            require(math.comb(b, 4) == 0 and math.factorial(4) % 37, "four-cup detection")
         else:
             require(a < 12, "second even cycle vanishing")
         if b >= 4 and b % 2 == 0:
@@ -791,9 +860,9 @@ def endpoint():
 
 def shuffle_tests():
     # Paths are sequences of vertices, including both endpoints.
-    def paths2(x, y):
+    def generate_paths(x, y):
         m, n = len(x) - 1, len(y) - 1
-        for horizontal in combinations(range(m + n), m):
+        for horizontal in itertools.combinations(range(m + n), m):
             i = j = inv = 0
             vertices = [(x[i], y[j])]
             for t in range(m + n):
@@ -804,14 +873,18 @@ def shuffle_tests():
                     j += 1
                 vertices.append((x[i], y[j]))
             yield tuple(vertices), (-1) ** inv
+    @memoize
+    def paths2(x, y):
+        return tuple(generate_paths(x, y))
+
     def faces(x):
         if len(x) > 1:
             for i in range(len(x)):
                 yield x[:i] + x[i + 1:], (-1) ** i
     nr = 0
-    for m, n in product(range(6), repeat=2):
+    for m, n in itertools.product(range(6), repeat=2):
         x, y = tuple(range(m + 1)), tuple(range(n + 1))
-        ds, sd, cut, split = Counter(), Counter(), Counter(), Counter()
+        ds, sd, cut, split = Counts(), Counts(), Counts(), Counts()
         for v, s in paths2(x, y):
             nr += 1
             for w, c in faces(v):
@@ -824,7 +897,7 @@ def shuffle_tests():
         for z, c in faces(y):
             for v, s in paths2(x, z):
                 sd[v] += c * s * (-1) ** m
-        for i, j in product(range(m + 1), range(n + 1)):
+        for i, j in itertools.product(range(m + 1), range(n + 1)):
             for a, s in paths2(x[:i + 1], y[:j + 1]):
                 for b, c in paths2(x[i:], y[j:]):
                     split[a, b] += s * c * (-1) ** (j * (m - i))
@@ -866,7 +939,7 @@ def perturbation():
     # A single active exterior letter. Multiply b,c in their matrix representation
     # at many values, and verify the binomial shift of the curvature.
     for p in FIELDS:
-        for y, t in product(range(min(6, p)), repeat=2):
+        for y, t in itertools.product(range(min(6, p)), repeat=2):
             gen = [[0, y], [pow(y, p - 1, p) * t, 0]]
             c = [[0, 1], [-pow(y, p - 2, p) * t, 0]]
             b = [[0, 0], [1, 0]]
@@ -878,7 +951,7 @@ def perturbation():
             require(anti(c, b) == identity(2), "Clifford relation")
             require(anti(gen, gen) == [[(2 * pow(y, p, p) * t) % p, 0],
                                      [0, (2 * pow(y, p, p) * t) % p]], "central curvature")
-        require(all(comb(p, i) % p == 0 for i in range(1, p)), "Frobenius shift")
+        require(all(math.comb(p, i) % p == 0 for i in range(1, p)), "Frobenius shift")
     record("perturbation inclusion, projection, Clifford lift and Frobenius curvature")
 
 
@@ -899,16 +972,16 @@ def without_duality():
 
 
 def endpoint_matrices():
-    # Two input slots of (36) in a fixed parity with unit shift coefficients.
+    # Two input slots of the endpoint error with unit shift coefficients.
     # Binomial expansion of the pair action on basis vectors is checked
     # against the dynamic recurrence, including the boundary of the shifts.
     for p in (31, 37, 41):
         v = {(12, 12): 1}
         for j in range(p):
-            closed = {(12 - i, 12 - j + i): comb(j, i) % p for i in range(j + 1)
+            closed = {(12 - i, 12 - j + i): math.comb(j, i) % p for i in range(j + 1)
                       if i <= 12 and j - i <= 12}
             require(v == closed, "two-input binomial recurrence")
-            new = Counter()
+            new = Counts()
             for (a, b), x in v.items():
                 if a:
                     new[a - 1, b] += x
@@ -919,7 +992,7 @@ def endpoint_matrices():
     # Jordan block. The endpoint output lies strictly below its top row.
     for size in range(1, 12):
         require(not any(map(any, power(chain(size), 12, 37))), "nilpotence on kernel")
-    reject("endpoint-binomial-cancellation", comb(24, 12) % 37 == 0)
+    reject("endpoint-binomial-cancellation", math.comb(24, 12) % 37 == 0)
     record("two-input powers: recurrence through 30, 36, 40")
 
 
@@ -927,14 +1000,14 @@ def poly(p, terms):
     d = {}
     for mon, c in terms:
         d[mon] = (c + d.get(mon, 0)) % p
-    return {m: d[m] for m in sorted(d) if d[m]}
+    return {m: c for m, c in d.items() if c}
 
 
 def subsets(n):
-    return [x for r in range(n + 1) for x in combinations(range(n), r)]
+    return [x for r in range(n + 1) for x in itertools.combinations(range(n), r)]
 
 
-@lru_cache(maxsize=None)
+@memoize
 def letter(i, w, wedge, alt):
     if wedge:
         if i in w:
@@ -950,8 +1023,8 @@ def ext_algebra(alt):
     # Check the anticommutators over Z before reduction into all the fields.
     words = subsets(6)
     for w in words:
-        for i, j, x, y in product(range(6), range(6), range(2), range(2)):
-            terms = Counter()
+        for i, j, x, y in itertools.product(range(6), range(6), range(2), range(2)):
+            terms = Counts()
             for a, b, g, h in ((i, j, x, y), (j, i, y, x)):
                 z, s = letter(b, w, h, alt)
                 if s:
@@ -968,7 +1041,7 @@ def bit_contraction(p, alt):
     # Hom basis E_ij z^a, i,j in {0,1}. H is the lift of the target
     # Koszul contraction. The other algorithm uses the ordered b,c basis.
     def lin(f, v):
-        return poly(p, ((u, v[m] * z) for m in sorted(v) for u, z in f(*m)))
+        return poly(p, ((u, c * z) for m, c in v.items() for u, z in f(*m)))
 
     def deriv(i, j, a):
         if alt:
@@ -977,7 +1050,7 @@ def bit_contraction(p, alt):
                     ((i, 1 - j, a + (1 if not j else p - 1)), -(-1) ** (i + j))]
         # Compute the commutator by a two-by-two polynomial matrix.
         out = []
-        for row, col in product(range(2), repeat=2):
+        for row, col in itertools.product(range(2), repeat=2):
             if row != i and col == j:
                 out.append(((row, col, a + 1 + row * (p - 2)), 1))
             if row == i and col != j:
@@ -995,7 +1068,7 @@ def bit_contraction(p, alt):
         return [((1, int(j == 1), a - 1), 1)]
 
     answers = []
-    for i, j, a in product(range(2), range(2), range(2 * p + 1)):
+    for i, j, a in itertools.product(range(2), range(2), range(2 * p + 1)):
         v = {(i, j, a): 1}
         d, h = lin(deriv, v), lin(hom, v)
         lhs = modular_add(p, (1, lin(deriv, h)), (1, lin(hom, d)))
@@ -1015,10 +1088,26 @@ def cone_signs(p, alt):
     # the twist equations. The second calculation enumerates the unique place
     # where an upper triangle goes from the second block to the first.
     def plus(*args):
-        return poly(p, ((w, q * a[w]) for q, a in args for w in sorted(a)))
+        terms = {}
+        for q, a in args:
+            for word, c in a.items():
+                value = (terms.get(word, 0) + q*c) % p
+                if value:
+                    terms[word] = value
+                else:
+                    terms.pop(word, None)
+        return terms
 
     def cat(a, b):
-        return poly(p, ((x + y, a[x] * b[y]) for x in sorted(a) for y in sorted(b)))
+        if not a or not b:
+            return {}
+        if len(a) == 1:
+            x, q = next(iter(a.items()))
+            return {x + y: q*r % p for y, r in b.items()}
+        if len(b) == 1:
+            y, r = next(iter(b.items()))
+            return {x + y: q*r % p for x, q in a.items()}
+        return poly(p, ((x + y, q * r) for x, q in a.items() for y, r in b.items()))
 
     def atom(x, c=1):
         return {x: c % p}
@@ -1027,12 +1116,12 @@ def cone_signs(p, alt):
         if alt:
             # Transpose, reverse all words, then reverse back.
             def reverse(x):
-                return {m[::-1]: x[m] for m in sorted(x)}
+                return {m[::-1]: c for m, c in x.items()}
             def transpose(t):
                 return [[reverse(t[i][j]) for i in range(2)] for j in range(2)]
             x, y = transpose(b), transpose(a)
             ans = [[{} for i in range(2)] for j in range(2)]
-            for i, j, k in product(range(2), repeat=3):
+            for i, j, k in itertools.product(range(2), repeat=3):
                 ans[i][j] = plus((1, ans[i][j]), (1, cat(x[i][k], y[k][j])))
             return transpose(ans)
         return [[plus((1, cat(a[i][0], b[0][j])), (1, cat(a[i][1], b[1][j])))
@@ -1075,18 +1164,19 @@ def cone_signs(p, alt):
 
 
 def modular_add(p, *args):
-    return poly(p, ((m, c * a[m]) for c, a in args for m in sorted(a)))
+    return poly(p, ((m, c * v) for c, a in args for m, v in a.items()))
 
 
 def hom_tests():
     count = 0
     require(ext_algebra(False) == ext_algebra(True) == 64, "six bits")
     for p in CYCLIC_FIELDS:
-        require(cone_signs(p, False) == cone_signs(p, True), "independent cone expansion")
+        second = cone_signs(p, True)
+        require(cone_signs(p, False) == second, "independent cone expansion")
         count += bit_contraction(p, False)
         require(bit_contraction(p, True) == 4 * (2 * p + 1), "uniform columns")
         # The bit equation for equal central potentials at the unsuspended map.
-        pc, qc, u, lhs = cone_signs(p, True)
+        pc, qc, u, lhs = second
         require(pc[0][1]["S" + "B" * (p - 1)] == p - 1, "odd suspension")
         require(qc[0][1]["AX"] == p - 1 and qc[0][1]["XB"] == 1, "suspended input")
         if p == 7:
@@ -1136,24 +1226,22 @@ def potential(p):
     # exponent of the first variable. No truncation or exponent shortcut.
     tail = log_terms(p)
     def expand(a):
-        # Encode coefficients in binary blocks. After each product a digit is
-        # bounded by len(a)*(p-1)^2, so carrying cannot affect another digit.
-        width = (len(a) * (p - 1) ** 2).bit_length()
-        mask = (1 << width) - 1
-        factor = sum((y % p) << (j * width) for j, y in a.items())
-        v = 1
-        for _ in range(p):
-            v *= factor
-            out = {}
-            i = 0
-            while v:
-                coeff = (v & mask) % p
-                if coeff:
-                    out[i] = coeff
-                i += 1
-                v >>= width
-            v = sum(y << (j * width) for j, y in out.items())
-        return out
+        # Pack coefficients in four-byte blocks and reduce them after
+        # each multiplication. A coefficient has at most p^2+1 summands.
+        require((p*p + 1) * (p-1)**2 < 1 << 32, "expansion digit width")
+        factor = sum((v % p) << (32 * j) for j, v in a.items())
+        def multiply(x, y):
+            raw = (x * y).to_bytes(4 * (p*p + 1), 'little')
+            coeffs = [int.from_bytes(raw[j:j+4], 'little') % p
+                      for j in range(0, len(raw), 4)]
+            return sum(v << (32 * j) for j, v in enumerate(coeffs) if v)
+        value = factor
+        for bit in bin(p)[3:]:
+            value = multiply(value, value)
+            if bit == '1':
+                value = multiply(value, factor)
+        return {i: (value >> (32*i)) & 0xffffffff for i in range(p*p+1)
+                if (value >> (32*i)) & 0xffffffff}
     pol = {a: v for (a, b), v in tail.items()}
     quo = {a - 1: v for (a, b), v in tail.items()}
     P, L = expand(pol), expand(quo)
@@ -1163,7 +1251,7 @@ def potential(p):
     # Collect literal monomials (source row, alpha coordinate or -1, alpha
     # power, loss, target left slot, left and right exponents). Retain all
     # twelve target variables and all six source-translation coefficients.
-    left, right = Counter(), Counter()
+    left, right = Counts(), Counts()
     for i in range(6):
         for side in (0, 1):
             left[i, -1, 0, 0, i + 6 * side, p, 0] += 1
@@ -1188,9 +1276,9 @@ def potential(p):
     for i in range(p):
         require(C.get(i - 1, 0) + C.get(i, 0) == int(i == p - 1) - int(i == 0),
               "primitive telescope")
-        require((int(i == p - 1) - C.get(i, 0) - comb(p - 1, i)) % p == 0,
+        require((int(i == p - 1) - C.get(i, 0) - math.comb(p - 1, i)) % p == 0,
               "first even-odd identity")
-        require((int(i == 0) + C.get(i - 1, 0) - comb(p - 1, i)) % p == 0,
+        require((int(i == 0) + C.get(i - 1, 0) - math.comb(p - 1, i)) % p == 0,
               "second even-odd identity")
     if p == 7:
         reject("discard-positive-spectator-powers",
@@ -1207,12 +1295,12 @@ def check_quotient(q, a, target):
     # Every residual pair has nonnegative entries summing to q-a. In
     # particular the zero residual has a constant term and a negative one
     # has no term. Predecessor tests alone cannot distinguish these cases.
-    expected = {(i, j) for i in range(q + 1) for j in range(q + 1) if i + j + a == q}
+    expected = dict.fromkeys(((i, j) for i in range(q + 1) for j in range(q + 1) if i + j + a == q))
     require(target == expected, "residual quotient support")
-    prev = {(i, q - a - 1 - i) for i in range(q - a)}
+    prev = dict.fromkeys(((i, q - a - 1 - i) for i in range(q - a)))
     for side in range(2):
-        got = {(i - int(side == 0), j - int(side == 1))
-               for i, j in target if (i, j)[side]}
+        got = dict.fromkeys(((i - int(side == 0), j - int(side == 1))
+               for i, j in target if (i, j)[side]))
         require(got == prev, "residual quotient split")
 
 
@@ -1223,16 +1311,16 @@ def quotients():
     for p in CYCLIC_FIELDS:
         for n in range(13):
             for take in range(n + 1):
-                ct = comb(n, take)
-                step = (comb(n - 1, take - 1) if take else 0)
-                step += comb(n - 1, take) if take < n else 0
+                ct = math.comb(n, take)
+                step = (math.comb(n - 1, take - 1) if take else 0)
+                step += math.comb(n - 1, take) if take < n else 0
                 require(ct == (step if n else 1), "linear translation reindex")
                 require(take * p + (n - take) * p == n * p, "translation weight")
-        for q, a in product(range(7), repeat=2):
-            target = {(i, q - a - i) for i in range(q - a + 1)}
+        for q, a in itertools.product(range(7), repeat=2):
+            target = dict.fromkeys(((i, q - a - i) for i in range(q - a + 1)))
             check_quotient(q, a, target)
             count += 1
-    for mask, other in product(range(64), repeat=2):
+    for mask, other in itertools.product(range(64), repeat=2):
         sh = sum(x > y for x in bits(mask) for y in bits(other))
         interleaved = [i + offset for i in range(6) for offset, m in ((0, mask), (6, other))
                        if (m >> i) & 1]
@@ -1244,47 +1332,52 @@ def quotients():
 def flag_bounds():
     # Separate longest-path recurrence and pivot/nonpivot mismatch formula.
     words = 0
-    summary = Counter()
-    for m in range(4, 16):
+    summary = Counts()
+    # Enumerate all words, retaining the preceding level so that each
+    # prefix and suffix is scanned only once. Bit s of the mask records
+    # a minimizing cut with s zeros on its left.
+    previous = [(0, 0, 0, 1)]
+    for m in range(1, 16):
         maximum = 0
-        for w in product(range(2), repeat=m):
-            words += 1
-            # At cut i the cost is zeros on the left plus ones on the right.
-            r = sum(w)
-            s = 0
-            cuts = [(s, r)]
-            t = r
-            ones = ordered = 0
-            for bit in w:
-                r -= bit
-                s += 1 - bit
-                cuts.append((s, r))
-                if s + r < t:
-                    t = s + r
-                if bit:
-                    ones += 1
-                    if ones > ordered:
-                        ordered = ones
-                else:
-                    ordered += 1
+        level = []
+        half = 1 << (m - 1)
+        for index in range(2 * half):
+            zeros, ordered, t, mask = previous[index >> 1]
+            # Append a bit. A one increases every previous cut cost, a
+            # zero extends every admissible subsequence. Check the end cut.
+            if index & 1:
+                t += 1
+                ordered = max(ordered, m - zeros)
+            else:
+                zeros += 1
+                ordered += 1
+            if zeros < t:
+                t, mask = zeros, 1 << zeros
+            elif zeros == t:
+                mask |= 1 << zeros
+            # Independently prepend the first bit to the suffix. The new
+            # initial cut leaves all ones on the right.
+            suffix_cost = previous[index % half][2]
+            dual = min(m - zeros, suffix_cost + int(index < half))
+            require(t == dual, "dual cut")
             require(ordered == m - t, "adapted pivot subsequences")
-            cost = t_dual = m - sum(w)
-            for bit in reversed(w):
-                cost += 2 * bit - 1
-                if cost < t_dual:
-                    t_dual = cost
-            require(t == t_dual, "dual cut")
+            level.append((zeros, ordered, t, mask))
+            if m < 4:
+                continue
+            words += 1
             if t >= 2:
                 maximum = max(maximum, ordered)
                 require(ordered - 1 <= m - 3, "power ceiling")
             if 2 <= t <= 3:
-                for s, r in cuts:
-                    if s + r == t:
-                        exponent = r if s == 1 else s if r == 1 else max(r, s) - 1
-                        require(exponent == t - 1, "rank-one factorization exponent")
+                for s in bits(mask):
+                    r = t - s
+                    exponent = r if s == 1 else s if r == 1 else max(r, s) - 1
+                    require(exponent == t - 1, "rank-one factorization exponent")
             if m == 15:
                 summary[t] += 1
-        require(maximum == m - 2, "attained path budget")
+        previous = level
+        if m >= 4:
+            require(maximum == m - 2, "attained path budget")
     require(words == 65520, "flag word count")
     require([summary[i] for i in range(8)] == [16, 196, 1080, 3500, 7280, 9828, 8008, 2860],
           "distribution of fifteen-letter words")
@@ -1303,10 +1396,17 @@ def addmat(a, b, p):
 
 
 def mm(a, b, p):
-    return [[sum(x * y for x, y in zip(row, col) if x) % p for col in zip(*b)]
-            for row in a]
+    result = []
+    for row in a:
+        values = [0] * len(b[0])
+        for x, other in zip(row, b):
+            if x:
+                values = [(y + x*z) % p for y, z in zip(values, other)]
+        result.append(values)
+    return result
 
 
+@memoize
 def shift(n, d, fac=1):
     return [[fac * int(j - i == d) for j in range(n)] for i in range(n)]
 
@@ -1319,7 +1419,7 @@ def cyclic_matrix(p, m, curved):
         return (e * m + i) * 2 + b
     mat = [[0] * n for _ in range(n)]
     partial = [[0] * n for _ in range(n)]
-    for e, i, b in product(range(2), range(m), range(2)):
+    for e, i, b in itertools.product(range(2), range(m), range(2)):
         j = idx(e, i, b)
         if curved:
             step = (p if e else 0) if curved == 2 else (p - 1 if e else 1)
@@ -1375,9 +1475,9 @@ def curvature_tests():
                 reject("curvature-sign-changed", not any(map(any, addmat(sq, sq, p))))
     # Actual rank-one return obstruction at p=3, middle gap left free elsewhere.
     count = [0, 0]
-    for a in product(range(3), repeat=6):
+    for a in itertools.product(range(3), repeat=6):
         j = [[0] * 4 for _ in range(4)]
-        for (r, c), b in zip(combinations(range(4), 2), a):
+        for (r, c), b in zip(itertools.combinations(range(4), 2), a):
             j[r][c] = b
         sq = mm(j, j, 3)
         if not j[1][2]:
@@ -1387,7 +1487,7 @@ def curvature_tests():
             count[1] += 1
             require(not any(map(any, sq)), "outer gaps")
     require(count == [144, 81], "ternary upper triangles")
-    lists = [w for w in product(range(2), repeat=8) if sum(w) == 4 and
+    lists = [w for w in itertools.product(range(2), repeat=8) if sum(w) == 4 and
              w[:3] == (0, 1, 1) and w[-3:] == (1, 1, 0)]
     require(lists == [(0, 1, 1, 0, 0, 1, 1, 0)], "balanced endpoint pattern")
     reject("middle-gap-kills-square", count[0] == 0)
@@ -1404,11 +1504,11 @@ def bar_sign(a, b):
 
 def check_bar_signs(epsilon):
     # The exponents are periodic modulo four in each bidegree.
-    for a, b in product(range(4), repeat=2):
+    for a, b in itertools.product(range(4), repeat=2):
         s = epsilon(a, b)
         require(parity_sign(a + b + 1) * epsilon(a + 1, b) == s, "bar differential")
         require(epsilon(a, b + 1) == parity_sign(a) * s, "coefficient differential")
-        for c, d in product(range(4), repeat=2):
+        for c, d in itertools.product(range(4), repeat=2):
             require(parity_sign(a * (c + d)) * epsilon(a + c, b + d) ==
                     parity_sign(b * c) * s * epsilon(c, d), "bar interchange")
 
@@ -1419,26 +1519,30 @@ def cartan():
         def carry(x, y):
             return (x + y) // p
         require(sum(carry(x, 1) for x in range(p)) == 1, "cyclic generator")
-        for x, y, z in product(range(p), repeat=3):
-            require(carry(x, y) + carry((x + y) % p, z) ==
-                  carry(y, z) + carry(x, (y + z) % p), "carry identity")
-        require(all(sum(comb(i, j) for i in range(j, p)) % p ==
+        carry_table = [[carry(x, y) for y in range(p)] for x in range(p)]
+        for x, y in itertools.product(range(p), repeat=2):
+            first = carry_table[x][y]
+            second = carry_table[(x + y) % p]
+            shifted = carry_table[x][y:] + carry_table[x][:y]
+            require([first + value for value in second] ==
+                    [a + b for a, b in zip(carry_table[y], shifted)], "carry identity")
+        require(all(sum(math.comb(i, j) for i in range(j, p)) % p ==
                   int(j == p - 1) for j in range(p)), "norm identity")
         for d in range(1, p + 3):
             co = [1]
             for i in range(d):
                 co = [(a + b) % p for a, b in zip(co + [0], [0] + co)]
-            require(co == [comb(d, i) % p for i in range(d + 1)], "Cartan powers")
+            require(co == [math.comb(d, i) % p for i in range(d + 1)], "Cartan powers")
             require(all(d + (p - 1) * i >= d for i in range(d + 1)), "lens ideal")
-            require((d * (d + p - 1) - 2 * comb(d, 2)) % p == 0, "Adem check")
+            require((d * (d + p - 1) - 2 * math.comb(d, 2)) % p == 0, "Adem check")
         for q in range(2, 6):
-            src = list(combinations(range(5), q))
+            src = list(itertools.combinations(range(5), q))
             rows = [[letter(i, w, False, False)[1] *
                      int(letter(i, w, False, False)[0] == v) for w in src]
-                    for i in range(5) for v in combinations(range(5), q - 1)]
+                    for i in range(5) for v in itertools.combinations(range(5), q - 1)]
             require(rank(rows, p) == len(src), "contraction detection")
         require(5 + p - 1 > p + 3, "fixed-space budget")
-    require(1 + comb(5, 2) + comb(5, 4) == 16 == 5 + 10 + 1, "exterior budget")
+    require(1 + math.comb(5, 2) + math.comb(5, 4) == 16 == 5 + 10 + 1, "exterior budget")
     reject("cyclic-invariants-equal-invariants-mod-norm", rank(shift(5, 4), 5) == 0)
     reject("Bockstein-carry-is-boundary", sum(carry(i, 1) for i in range(p)) % p == 0)
     record("Cartan, carry, cyclic norm and exterior contractions at", len(CYCLIC_FIELDS), "primes")
@@ -1448,8 +1552,8 @@ def triples(p, cap):
     explicit = [(a, b, p - 1 - a - b) for a in range(cap + 1)
                 for b in range(cap + 1) if 0 <= p - 1 - a - b <= cap]
     def triangle(q):
-        return comb(q + 2, 2) if q >= 0 else 0
-    ie = sum((-1) ** j * comb(3, j) * triangle(p - 1 - j * (cap + 1))
+        return math.comb(q + 2, 2) if q >= 0 else 0
+    ie = sum((-1) ** j * math.comb(3, j) * triangle(p - 1 - j * (cap + 1))
              for j in range(4))
     require(len(explicit) == ie, "power inclusion-exclusion")
     return explicit
@@ -1468,7 +1572,7 @@ def path_limit(m, changes):
 def mixed_window(p, m):
     # Upper bounds after scalar cancellation. A positive spectator leaf
     # (cost p) can carry zero letters. Count before imposing actual matrices.
-    got = set()
+    got = {}
     for k in range(1, 4 * m - 1):
         for n in range((k - 1) // (p - 2) + 1):
             j = k - 1 - (p - 2) * n
@@ -1484,7 +1588,7 @@ def mixed_window(p, m):
                 if j < p:
                     if B < k or k > path_limit(m, B - k):
                         continue
-                got.add((b, k, n, j))
+                got[(b, k, n, j)] = None
     return got
 
 
@@ -1498,7 +1602,7 @@ def layer_tests():
         for a in range(l + 1):
             low = min(i // h - j // h for i in chi for j in chi if i - j >= a)
             require(low == a // h, "minimum resolution drop")
-        costs = [sum(t) for t in product(range(l + 1), repeat=3)
+        costs = [sum(t) for t in itertools.product(range(l + 1), repeat=3)
                  if sum(x // h for x in t) <= 11]
         require(max(costs) == 11 * h + 3 * (h - 1), "three cyclic legs")
         for p in CYCLIC_FIELDS:
@@ -1510,20 +1614,20 @@ def layer_tests():
     sample = (7, 7, 8)
     require(sum(sample) == p - 1 and sum(i // 2 for i in sample) <= 11,
           "allowed two-level arithmetic")
-    require(comb(15, 7) % p != 0, "nonzero binomial leg")
+    require(math.comb(15, 7) % p != 0, "nonzero binomial leg")
     reject("assume-all-actions-zero-on-homology", rank(shift(2, 1), 7) == 0)
     # Binary weights include BOTH input levels. Only at one layer do
     # ordinary and weighted scalar drops coincide for every entry.
     for h in (1, 2, 3):
-        drops = {(x + y - z, x // h + y // h - z // h)
-                 for x, y, z in product(range(6 * h), repeat=3)}
+        drops = dict.fromkeys(((x + y - z, x // h + y // h - z // h)
+                 for x, y, z in itertools.product(range(6 * h), repeat=3)))
         if h == 1:
             require(all(w == r for w, r in drops), "one-layer scalar index")
         elif h == 2:
             require((0, -1) in drops, "two input levels")
         else:
             require((25, 7) in drops, "three-layer scalar weights")
-    # One-layer restored comparison (61). The numerical gain can also
+    # One-layer restored comparison. The numerical gain can also
     # be tested below the range in which the comparison is constructed.
     for p in CYCLIC_FIELDS:
         for j in range(0, 30):
@@ -1551,7 +1655,7 @@ def path_envelopes():
         # any path coefficient is nonzero, by direct trinomial iteration.
         v = {(0, 0, 0): 1}
         for _ in range(p - 1):
-            d = Counter()
+            d = Counts()
             for key, x in v.items():
                 for h in range(3):
                     if key[h] < 12:
@@ -1561,7 +1665,7 @@ def path_envelopes():
             v = {t: c % p for t, c in d.items() if c % p}
         require(sorted(v) == triples(p, 12), "trinomial norm")
         for (a, b, c), coeff in v.items():
-            require(coeff == comb(b + c, b) % p, "Hom norm coefficient")
+            require(coeff == math.comb(b + c, b) % p, "Hom norm coefficient")
     for m in range(6, 16):
         for p in PRIMES:
             if p < 2 * m - 1:
@@ -1592,7 +1696,7 @@ def path_envelopes():
 
 def two_layer_endpoint():
     cand = mixed_window(23, 13)
-    require(cand == {(1, 23, 1, 1), (1, 44, 2, 1)}, "13-pair envelope")
+    require(cand == dict.fromkeys(((1, 23, 1, 1), (1, 44, 2, 1))), "13-pair envelope")
     require(max(2 * 21, 25 + 12) < 44 and 2 * 10 < 23, "two stronger path cuts")
     require(26 - 4 - 1 == 21 and 2 * (13 - 3) < 22, "one change at 13")
     require(min(map(min, triples(23, 8))) == 6, "cycle exponent six")
@@ -1614,17 +1718,17 @@ def two_layer_endpoint():
     def contribution(a, b, c):
         if (act(b, 9), act(c, 11)) != (2, 3):
             return 0
-        return (comb(b + c, b) if act(a, 7) == 0 else 0) % 23
+        return (math.comb(b + c, b) if act(a, 7) == 0 else 0) % 23
     require(7 // 2 == 2 // 2 + 3 // 2 + 1, "map raising index by one")
-    require(sum(contribution(*v) for v in exps) == comb(15, 7) % 23 != 0,
+    require(sum(contribution(*v) for v in exps) == math.comb(15, 7) % 23 != 0,
           "string return example")
     # The product can be regrouped into triples. A node adjoining two
     # sections uses H. No required positive node meets the forbidden pair.
     def ok(i, j):
         return i + j <= 3 or (i + j == 4 and min(i, j) >= 1)
-    counts = Counter()
+    counts = Counts()
     bad_left = 0
-    for w in permutations(range(6)):
+    for w in itertools.permutations(range(6)):
         d = [int(i < 4) for i in w]
         for i in (0, 3):
             require(ok(d[i], d[i + 1]) and ok(d[i] + d[i + 1], d[i + 2]),
@@ -1676,8 +1780,8 @@ def two_layer_endpoint():
 def covering():
     # Relations on the row of variables in polynomial degrees 1 and 2.
     for d, target in ((1, 10), (2, 40)):
-        cols = [(a, b) for a in range(5) for b in combinations_with_replacement(range(5), d)]
-        rows = list(combinations_with_replacement(range(5), d + 1))
+        cols = [(a, b) for a in range(5) for b in itertools.combinations_with_replacement(range(5), d)]
+        rows = list(itertools.combinations_with_replacement(range(5), d + 1))
         mat = [[int(tuple(sorted((a,) + b)) == t) for a, b in cols] for t in rows]
         require(len(cols) - rank(mat, 3) == target, "linear and quadratic relations")
         if d == 2:
@@ -1693,9 +1797,9 @@ def covering():
                 if (a & bit) == (b & bit):
                     require((a ^ bit) > (b ^ bit), "subset term order")
     # Separate box loop with incidence inequalities and parity filters.
-    counts = Counter()
+    counts = Counts()
     survivors = {3: [], 5: []}
-    for dims in product(range(11), range(11), range(6), range(2)):
+    for dims in itertools.product(range(11), range(11), range(6), range(2)):
         a = (1, 5) + dims + (0,)
         b = [(5 - j) * a[j] - (j + 1) * a[j + 1] for j in range(6)]
         if min(b) < 0:
@@ -1708,7 +1812,7 @@ def covering():
     require([counts[i] for i in range(11)] == [1, 2, 4, 6, 9, 12, 16, 20, 25, 30, 37],
           "incidence counts")
     require(sum(counts.values()) == 162, "covering profile count")
-    c3 = Counter(a[2] for a, v in survivors[3])
+    c3 = Counts(a[2] for a, v in survivors[3])
     require([c3[i] for i in range(11)] == [1, 1, 2, 4, 5, 7, 7, 3, 3, 0, 0], "ternary budget")
     require(not survivors[5], "quinary and monotone")
     left = {}
@@ -1723,10 +1827,10 @@ def covering():
                 left[D].append(a)
         require(left[D] == [(1, 5, 0, 0, 0, 0)] * (D % 2), "duality costs")
     # Evaluation matrix of all homogeneous cubics on all ternary vectors.
-    cubics = list(combinations_with_replacement(range(5), 3))
-    ev = [[a[i] * a[j] * a[k] for i, j, k in cubics] for a in product(range(3), repeat=5)]
+    cubics = list(itertools.combinations_with_replacement(range(5), 3))
+    ev = [[a[i] * a[j] * a[k] for i, j, k in cubics] for a in itertools.product(range(3), repeat=5)]
     require(len(cubics) == rank(ev, 3) == 35, "ternary homogeneous cubics")
-    require(len({tuple(sorted((i, i, j))) for i in range(5) for j in range(5)}) == 25,
+    require(len(dict.fromkeys((tuple(sorted((i, i, j))) for i in range(5) for j in range(5)))) == 25,
           "diagonal coefficients")
     require([(i, j) for i in range(10) for j in range(10) if min(i, j) >= 4 and
            i + j <= 9 and i > 4] == [(5, 4)], "middle layer and top")
@@ -1734,7 +1838,7 @@ def covering():
     require(5 + 5 * 2 > 14 and 14 - 5 == 9, "four norm strings")
     # Square of X+Y+XY in the commutative quotient by X^2,Y^2.
     lin = ((1, 0), (0, 1), (1, 1))
-    sq = Counter((a + c, b + d) for a, b in lin for c, d in lin if max(a + c, b + d) < 2)
+    sq = Counts((a + c, b + d) for a, b in lin for c, d in lin if max(a + c, b + d) < 2)
     require(sq == {(1, 1): 2}, "polarization on the quotient")
     reject("omit-ternary-cubes", len(cols) - rank(trunc, 3) == 40)
     reject("degree-two-counterbudget-at-five", bool(survivors[5]))
@@ -1754,7 +1858,7 @@ def next_totals():
               "positive loss options")
         require(max(2 * (2 * m - 5), 3 * m - 2) < 2 * p - 2, "two changes at next size")
         require(2 * (m - 3) < p - 1, "two single paths at next size")
-        require(mixed_window(p, m) == {(1, p, 1, 1), (1, 2 * p - 2, 2, 1)},
+        require(mixed_window(p, m) == dict.fromkeys(((1, p, 1, 1), (1, 2 * p - 2, 2, 1))),
               "unimproved pair counts")
         u = m - 3
         require(u + 5 < p - 1 and u < p - 2 and p - 2 >= 9, "layer map on representatives")
@@ -1764,8 +1868,8 @@ def next_totals():
     require(min(map(min, triples(17, 6))) == 4 and 7 + 5 < 15, "odd and even at 17")
     # One section among four degree-one classes. Check the two possible
     # root conventions and the inversion count for the signed evaluation.
-    tally = Counter()
-    for w in permutations(range(5)):
+    tally = Counts()
+    for w in itertools.permutations(range(5)):
         order = [i for i in w if i < 4]
         u = sum(i < 4 for i in w[:2])
         v = 4 - u
@@ -1795,7 +1899,7 @@ def arithmetic_limits():
         37: (0, 0, 24, 0, 35, -25, 30, 2419, 10)
     }
     for p, row in table.items():
-        pairs = [(a, b) for a, b in product(range(13), repeat=2) if a + b == p - 1]
+        pairs = [(a, b) for a, b in itertools.product(range(13), repeat=2) if a + b == p - 1]
         gain = p - 2
         require((rank(shift(15, p), p), rank(shift(15, p - 1), p), p - 13, len(pairs),
                gain, 10 - gain, gain - 5, 2 * p * (p - 1) - 7 * gain, gain - 25) == row,
@@ -1810,7 +1914,7 @@ def arithmetic_limits():
     require(not any(map(any, mm(cancellation, cancellation, 7))), "two paths cancel")
     require(mm(corner, corner, 3) == shift(4, 3), "single surviving corner")
     require([path_limit(15, j) for j in range(5)] == [28, 41, 54, 56, 58], "path envelope")
-    require(mixed_window(23, 15) == {(1, 23, 1, 1), (1, 44, 2, 1)}, "23 obstruction")
+    require(mixed_window(23, 15) == dict.fromkeys(((1, 23, 1, 1), (1, 44, 2, 1))), "23 obstruction")
     require(min(sum(x // 2 for x in v) - 1 for v in triples(19, 11)) == 7,
           "failure of cycle bound at 19")
     require(max(i for i in range(16) if 2 * i < 32) == 15, "sizes below 32")
@@ -1921,24 +2025,26 @@ def matrix_rank(a, p, alt=False):
     return k
 
 
-@lru_cache(maxsize=2)
+@memoize
 def distribution(alt):
     # Path length by a dynamic longest sorted subsequence or by all cuts.
     hist = [0] * 8
-    for word in itertools.product((0, 1), repeat=15):
-        if alt:
-            ones = ordered = 0
-            for w in word:
-                ones += w
-                ordered = max(ordered + 1 - w, ones)
-            cut = 15 - ordered
-        else:
-            cost = sum(word)
-            cut = cost
-            for w in word:
-                cost += 1 - 2 * w
-                cut = min(cut, cost)
-        hist[cut] += 1
+    # Combine prefixes with identical state, counting both extensions.
+    states = {(0, 0): 1}
+    for length in range(15):
+        nxt = {}
+        for (a, b), count in states.items():
+            if alt:
+                # a = ones, b = length of the best ones-then-zeros subsequence.
+                children = ((a, b + 1), (a + 1, max(a + 1, b)))
+            else:
+                # a = zeros, b = minimum over all prefix cuts.
+                children = ((a + 1, b), (a, min(a, b + 1)))
+            for state in children:
+                nxt[state] = nxt.get(state, 0) + count
+        states = nxt
+    for (a, b), count in states.items():
+        hist[15 - b if alt else b] += count
     return tuple(hist)
 
 
@@ -2037,14 +2143,14 @@ def contractions(n, degree, alt):
     blocks = {}
     for row in itertools.combinations(range(2 * n), degree):
         single = tuple(i for i in row if (i ^ 1) not in row)
-        full = frozenset(i // 2 for i in row if i % 2 == 0 and i + 1 in row)
+        full = tuple(i // 2 for i in row if i % 2 == 0 and i + 1 in row)
         blocks.setdefault(single, []).append(full)
     det = 1
     size = 0
     for cols in blocks.values():
         size += len(cols)
-        vectors = [set(c - {v} for v in c) for c in cols]
-        a = [[len(x & y) for y in vectors] for x in vectors]
+        vectors = [[tuple(w for w in c if v != w) for v in c] for c in cols]
+        a = [[sum(q in y for q in x) for y in vectors] for x in vectors]
         prev = 1
         for i in range(len(a) - 1):
             pivot = a[i][i]
@@ -2061,7 +2167,7 @@ def contractions(n, degree, alt):
 
 def fifth_matrix():
     # In an ordered symplectic basis contraction removes consecutive pairs.
-    src = [set(wedge_step(4, x, False)) for x in range(256) if len(bits(x)) == 5]
+    src = [dict.fromkeys(wedge_step(4, x, False)) for x in range(256) if len(bits(x)) == 5]
     return [[int(y in col) for col in src] for y in range(256) if len(bits(y)) == 3]
 
 
@@ -2080,7 +2186,7 @@ def four_form(alt):
         b[i][5 * y + x] = -1
         for j, (u, v) in enumerate(pairs):
             t = x, y, u, v
-            if set(t) == set(range(4)):
+            if dict.fromkeys(t) == dict.fromkeys(range(4)):
                 a[i][j] = permutation_sign(t, alt)
     return [matrix_rank(b, 23, alt), matrix_rank(a, 23, alt), 2 * (1 + len(pairs)) - 14]
 
@@ -2099,7 +2205,9 @@ def skew_test(alt):
 
 
 def check_plane_square(t, d, p):
-    require(power(t, 2, p) == [[-d % p, 0], [0, -d % p]], 'wedge polarization')
+    (a, b), (c, e) = t
+    square = ((a*a + b*c) % p, b*(a+e) % p, c*(a+e) % p, (e*e + b*c) % p)
+    require(square == (-d % p, 0, 0, -d % p), 'wedge polarization')
 
 
 def symmetric_plane(alt):
@@ -2113,7 +2221,7 @@ def symmetric_plane(alt):
                 t = [[b, c], [-a, -b]]
                 d = a * c - b * b
                 check_plane_square(t, d, p)
-                bins[matrix_rank([[a, b], [b, c]], p)] += 1
+                bins[2 if d % p else int(bool(a or b or c))] += 1
             result.append([p] + bins)
     return result
 
@@ -2273,7 +2381,7 @@ def comparison_rows(alt):
 
 
 def gain(p, h, n, j, alt):
-    # Common-source insertion weight (60), before any binary normalization.
+    # Common-source insertion weight, before any binary normalization.
     if alt:
         k = 1 + (p - 2) * n + j
         expensive = j // p
@@ -2327,23 +2435,25 @@ def summary(alt):
 
 
 def bounds(alt):
-    """PD, general, odd and even PD, and odd general, in that order."""
+    """Compare the printed bounds with first surviving parity sizes."""
+    table = ((18, 18, 18, 20, 18), (18, 18, 18, 20, 18),
+             (22, 22, 22, 24, 22), (28, 26, 28, 28, 28),
+             (28, 28, 30, 28, 28), (32, 28, 32, 32, 28),
+             (32, 28, 32, 32, 30))
     rows = []
-    table = ((16, 16, 16, 16, 16), (18, 18, 18, 20, 18),
-             (22, 22, 22, 24, 22), (24, 24, 26, 24, 24),
-             (24, 24, 26, 24, 26), (32, 26, 32, 32, 26))
     for i, p in enumerate(TABLE_PRIMES):
         if alt:
-            # First parity size not excluded by the successive arguments.
-            direct = 6 if p == 3 else min(p + 4, 12)
-            base = max(8, direct, 13 if p >= 17 else 0)
-            general_odd = max(base, 13 if p >= 13 else 0)
-            dual_odd = max(general_odd, 13 if p >= 11 else 0, 16 if p >= 17 else 0)
-            dual_even = max(base + base % 2, 16 if p >= 17 else 0)
-            row = (min(dual_even, dual_odd), base, dual_odd, dual_even, general_odd)
-            rows.append([p] + [2*x for x in row])
+            general = 9 if p == 3 else min(p + 4, 14)
+            even = general
+            if p >= 11:
+                general = 13 + int(p >= 13)
+                even = 14 + int(p >= 19)
+            odd_pd = 16 if p >= 17 else max(general, 14 * (p >= 11), 15 * (p == 13))
+            even_pd = 16 if p >= 17 else even + even % 2
+            row = [2*x for x in (min(odd_pd, even_pd), general, odd_pd, even_pd, even)]
         else:
-            rows.append([p] + list(table[min(i, len(table)-1)]))
+            row = list(table[min(i, len(table)-1)])
+        rows.append([p] + row)
     return rows
 
 
@@ -2377,7 +2487,7 @@ def splits(alt):
                     for a in range(m + 1):
                         try:
                             profile(23, m, a, m - a, top, pd)
-                        except Rejected:
+                        except ValueError:
                             continue
                         valid.append([a, m - a, top])
             out.append([m, pd, valid])
@@ -2391,7 +2501,7 @@ def check_cyclic_drop(p, h, bound):
 
 
 def weights(alt):
-    # Cyclic comparison (62) only. Test the arithmetic even for primes
+    # Cyclic comparison only. Test the arithmetic even for primes
     # below the hypotheses of the construction.
     outputs = []
     for p in TABLE_PRIMES:
@@ -2876,7 +2986,8 @@ def dense_rank(rows, p):
         rows[z], rows[r] = rows[r], rows[z]
         for i in range(r+1, len(rows)):
             a, b = rows[r][col], rows[i][col]
-            rows[i] = [(a*y-b*x) % p for x, y in zip(rows[r], rows[i])]
+            if b:
+                rows[i] = [(a*y-b*x) % p for x, y in zip(rows[r], rows[i])]
         r += 1
     return r
 
@@ -2967,10 +3078,12 @@ def losses(p, m):
 def inverted(p, m):
     records = []
     for length in range(2, 4*m-1):
-        for size in range(6*length+1):
-            for output in range(2):
-                index, rem = divmod(size+length-1-output, 2*p-2)
-                if rem or index <= 0:
+        # Enumerate just the sizes in the required residue class.
+        period = 2*p-2
+        for output in range(2):
+            for size in range((1 + output - length) % period, 6*length+1, period):
+                index = (size + length - 1 - output) // period
+                if index <= 0:
                     continue
                 loss = length-1-(p-2)*index
                 if loss <= 0 or loss > index+loss//p:
@@ -2980,13 +3093,12 @@ def inverted(p, m):
     return sorted(records)
 
 
-
 def field_test(s, length, c):
     # Long string of length eight, plus either (2) or (1,1).
     def zeros():
         return [[0]*10 for row in range(10)]
-    def product(a, b):
-        return [[sum(x*y for x, y in zip(row, col)) % 7 for col in zip(*b)] for row in a]
+    def product_matrix(a, b):
+        return mm(a, b, 7)
     def negate(a):
         return [[(-x) % 7 for x in row] for row in a]
     def blocks(a, b, u, v):
@@ -3001,11 +3113,11 @@ def field_test(s, length, c):
     shift[8][9] = length-1
     power = shift
     for _ in range(5):
-        power = product(power, shift)
-    seventh = product(power, shift)
-    if (product(forward, back) != negate(seventh) or product(back, forward) != negate(seventh)
-            or product(shift, back) != product(back, shift)
-            or product(forward, shift) != product(shift, forward)):
+        power = product_matrix(power, shift)
+    seventh = product_matrix(power, shift)
+    if (product_matrix(forward, back) != negate(seventh) or product_matrix(back, forward) != negate(seventh)
+            or product_matrix(shift, back) != product_matrix(back, shift)
+            or product_matrix(forward, shift) != product_matrix(shift, forward)):
         raise ValueError("field identities")
     first = blocks(back, shift, negate(power), forward)
     second = blocks(forward, negate(shift), power, back)
@@ -3293,7 +3405,7 @@ def general_dual():
 
 def flag_scan(m, rank):
     buckets = [0] * (rank+1)
-    for positions in combinations(range(m), rank):
+    for positions in itertools.combinations(range(m), rank):
         # The running cost can decrease only at a pivot.
         best = min(rank + j - 2*i - 1 for i, j in enumerate(positions))
         buckets[min(rank, best)] += 1
@@ -3819,7 +3931,8 @@ def rank_rows(matrix, prime):
         inv = pow(base[j], prime - 2, prime)
         for i in range(size + 1, len(work)):
             f = work[i][j] * inv % prime
-            work[i] = [(a - f * b) % prime for a, b in zip(work[i], base)]
+            if f:
+                work[i] = [(a - f * b) % prime for a, b in zip(work[i], base)]
         size += 1
     return size
 
@@ -4082,10 +4195,10 @@ def exterior_seven(alt):
         right = tuple(range(4-overlap, 8-overlap))
         terms = engine(left, right)
         det4, crossed, pfaffian = terms
-        residual = {k for k in set().union(*terms)
-                    if det4.get(k, 0)+pfaffian.get(k, 0) != crossed.get(k, 0)}
+        residual = dict.fromkeys((k for k in itertools.chain.from_iterable(terms)
+                    if det4.get(k, 0)+pfaffian.get(k, 0) != crossed.get(k, 0)))
         require(bool(residual) == (overlap == 0), "alternating fourth power")
-        count = comb(7, 4)*comb(4, overlap)*comb(3, 4-overlap)
+        count = math.comb(7, 4)*math.comb(4, overlap)*math.comb(3, 4-overlap)
         result.append([count, len(residual), digest([sorted(row.items()) for row in terms])])
     require(sum(row[0] for row in result) == 35**2, "fourth power coverage")
     return result
@@ -4131,7 +4244,7 @@ def drop_budget(p, other):
 def nineteen_tail(alt, divide):
     # Remove one second-slot power only after truncating the first.
     if alt:
-        return [[18-n, 0, n-6-divide, -comb(n, 6)]
+        return [[18-n, 0, n-6-divide, -math.comb(n, 6)]
                 for n in range(12, 18) if n-6-divide <= 5]
     residual = {}
     for i in range(7):
@@ -4149,7 +4262,7 @@ def nineteen_tail(alt, divide):
 
 def verify_edge(p, edge):
     require(p in (17, 19), "repair prime")
-    require(edge == [[(p-7)//2, 0, 5, -comb((p+5)//2, (p-7)//2)]],
+    require(edge == [[(p-7)//2, 0, 5, -math.comb((p+5)//2, (p-7)//2)]],
             "divided edge")
 
 
@@ -4216,10 +4329,10 @@ def bit_sample(p, s, route):
 
 def trace_five(alt):
     if alt:
-        result = [0]*3 + [factorial(4)*(-1)**(4-j+3*(j-3)) for j in (3, 4)]
+        result = [0]*3 + [math.factorial(4)*(-1)**(4-j+3*(j-3)) for j in (3, 4)]
     else:
         result = [0]*5
-        for seq in permutations(range(5)):
+        for seq in itertools.permutations(range(5)):
             j = seq.index(4)
             if j >= 3:
                 flat = seq[3:j] + seq[:3] + seq[j+1:]
@@ -4229,8 +4342,8 @@ def trace_five(alt):
 
 
 def curvature_charts(alt):
-    # Samples of one normal form. Section 15 excludes s = m (r = 1)
-    # by the flag inequalities, independently of these matrix ranks.
+    # The flag inequalities exclude s = m (r = 1) independently of
+    # these rank calculations on samples of the normal form.
     rows = []
     for p in (5, 7, 11, 13):
         m = p+2
@@ -4303,15 +4416,24 @@ def new_calculations(alt):
 def controls(alt, fifth_gram):
     structural, perturbations = [], []
 
-    def test(group, name, tag, fn, *args):
+    def validate_case(name, fn, args):
+        # Distinguish different violations of the same input constraint.
         try:
             fn(*args)
-        except Rejected as exc:
-            if type(exc) is not Rejected or exc.args != (tag,):
-                raise Rejected('wrong diagnostic ' + name) from exc
+        except ValueError as exc:
+            if type(exc) is not ValueError or len(exc.args) != 1:
+                raise ValueError('malformed diagnostic ' + name) from exc
+            raise ValueError(name, exc.args[0]) from exc
+
+    def test(group, name, tag, fn, *args):
+        try:
+            validate_case(name, fn, args)
+        except ValueError as exc:
+            if type(exc) is not ValueError or exc.args != (name, tag):
+                raise ValueError('wrong diagnostic ' + name) from exc
             group.append(name)
             return
-        raise Rejected('unexpected acceptance ' + name)
+        raise ValueError('unexpected acceptance ' + name)
 
     # Check admissible inputs for the validators used only in this suite.
     rectangle(10, 2, 3, 3)
@@ -4370,7 +4492,7 @@ def controls(alt, fifth_gram):
     q, a = 2, 3
     clamped = max(0, q - a)
     test(perturbations, 'negative_quotient_as_zero', 'residual quotient support',
-         check_quotient, q, a, {(i, clamped - i) for i in range(clamped + 1)})
+         check_quotient, q, a, dict.fromkeys(((i, clamped - i) for i in range(clamped + 1))))
     test(perturbations, 'omit_bar_triangle', 'bar differential', check_bar_signs,
          lambda a, b: parity_sign(a * b))
     test(perturbations, 'omit_bar_mixed_term', 'bar differential', check_bar_signs,
@@ -4426,6 +4548,7 @@ def payload(alt):
     grams = [contractions(n, d, alt) for n, d in spec]
     return {
         'bounds': bounds(alt),
+        'certificates': certificates(alt),
         'extensions': new_calculations(alt),
         'cover': covering_tables(alt),
         'double_letter': short_paths(alt),
@@ -4483,11 +4606,11 @@ def partition_tests(alt):
     for p in (5, 7, 11, 13):
         for m in (p, p + 1, p + 2):
             if alt:
-                types = {tuple(sorted((i - j for j, i in zip((-1,) + cuts,
+                types = dict.fromkeys((tuple(sorted((i - j for j, i in zip((-1,) + cuts,
                          cuts + (m - 1,))), reverse=True))
-                         for size in range(m) for cuts in combinations(range(m - 1), size)}
+                         for size in range(m) for cuts in itertools.combinations(range(m - 1), size)))
             else:
-                types = set(partitions(m, m))
+                types = dict.fromkeys(partitions(m, m))
             curved = sorted(t for t in types if len(t) > 1 and max(t) > p)
             require(curved == ([(p + 1, 1)] if m == p + 2 else []), 'curved types')
             for t in types:
@@ -4499,7 +4622,7 @@ def partition_tests(alt):
             require(all(max(i, j) <= 2 or (i, j) in ((1, 3), (3, 1))
                         for i, j in supports), 'support shapes')
             if m == p + 2:
-                paths = [v for v in combinations(range(2, m + 1), p)
+                paths = [v for v in itertools.combinations(range(2, m + 1), p)
                          if v[0] == 2 and v[-1] == m and v[1] != 3]
                 require(paths and all(v[1:3] == (4, 5) for v in paths), 'shared edge')
             data.append([p, m, len(types), curved, supports])
@@ -4556,11 +4679,4179 @@ def common_checks():
     reject("seventeen-first-spectator-return", 10+1+3 >= 17-2)
     reject("nineteen-unary-leftover", 10+10+10 >= 19+17)
     reject("seventeen-full-odd-correction", 29+14 >= 47)
-    reject("twelve-pascal-divisor", comb(12, 6) % 19 == 0)
-    reject("eleven-pascal-divisor", comb(11, 5) % 17 == 0)
+    reject("twelve-pascal-divisor", math.comb(12, 6) % 19 == 0)
+    reject("eleven-pascal-divisor", math.comb(11, 5) % 17 == 0)
     reject("nonunit-double-tree", any(15 % p == 0 for p in (17, 19)))
     reject("vanishing-six-frame", any(360 % p == 0 for p in (17, 19)))
-    reject("relations-fit-in-small-cokernel", 2*(1+comb(5, 2))-14 <= comb(4, 2))
+    reject("relations-fit-in-small-cokernel", 2*(1+math.comb(5, 2))-14 <= math.comb(4, 2))
+
+
+# Kernel degrees and integral weight certificates
+
+
+# Input dual weights from the rank-five toral rank calculation. These are witnesses to inequalities.
+WEIGHTS = (
+    ((210, 0, 0, 210, 0, 210),
+     (0, 0, 210, 0, 210, 0),
+     (0, 0, 170, 210, 4, 4),
+     (0, 210, 170, 67, 4, 0),
+     (0, 170, 210, 4, 0, 210),
+     (210, 170, 67, 4, 2, 0),
+     (170, 210, 4, 0, 210, 210),
+     (210, 4, 4, 2, 0, 210),
+     (4, 4, 0, 210, 210, 0)),
+    ((45, 0, 0, 15, 0, 45),
+     (0, 45, 15, 5, 45, 4),
+     (0, 0, 5, 45, 4, 4),
+     (45, 15, 5, 4, 4, 0),
+     (0, 5, 45, 4, 0, 45),
+     (15, 5, 4, 4, 2, 0),
+     (5, 45, 4, 0, 45, 45),
+     (45, 4, 4, 2, 0, 45),
+     (4, 4, 0, 45, 45, 0)),
+    ((130, 0, 0, 130, 0, 130),
+     (0, 130, 130, 50, 130, 0),
+     (0, 0, 50, 130, 0, 5),
+     (130, 130, 50, 0, 5, 5),
+     (0, 50, 130, 0, 5, 130),
+     (130, 50, 0, 5, 34, 0),
+     (50, 130, 0, 5, 130, 0),
+     (130, 0, 5, 34, 0, 0),
+     (0, 5, 5, 130, 0, 0),
+     (5, 0, 130, 0, 0, 130))
+)
+
+
+def control(log, name, original, change, accepts):
+    require(name not in log, "repeated control")
+    require(original != change, "unchanged input " + name)
+    message = "violated " + name
+
+    def validate(item):
+        require(accepts(item), message)
+
+    box = [original]
+    validate(box[0])
+    box[0] = change
+    try:
+        validate(box[0])
+    except ValueError as exc:
+        require(type(exc) is ValueError and exc.args == (message,), "unexpected diagnostic " + name)
+    else:
+        raise ValueError("mutation escaped " + name)
+    box[0] = original
+    validate(box[0])
+    log[name] = message
+
+
+def positive(x):
+    return x > 0
+
+
+def nonnegative(x):
+    return x >= 0
+
+
+def zero(x):
+    return x == 0
+
+
+def degree_sign(x):
+    return 1 - 2 * (x % 2)
+
+
+def forward_edges(z):
+    return sorted((j, p, j + s + 1, p - s)
+                  for j in range(len(z)) for p in range(1, 6)
+                  for s in range(1, min(p, len(z) - j - 2) + 1))
+
+
+def reverse_edges(z):
+    out = []
+    for i, q in itertools.product(range(len(z)), range(6)):
+        for j in range(i - 1):
+            p = i + q - j - 1
+            if p <= 5:
+                out.append((j, p, i, q))
+    return sorted(out)
+
+
+@memoize
+def binomial(n, p):
+    return sum(1 for unused in itertools.combinations(range(n), p))
+
+
+def degree_weights(primary, log):
+    answer = []
+    for z in WEIGHTS:
+        d = z[0][0]
+        edges = forward_edges(z) if primary else reverse_edges(z)
+        title = "d" + str(d)
+        control(log, title + "_range", max(max(row) for row in z), d + 1,
+                lambda x: x <= d)
+        require(all(min(row) >= 0 and len(row) == 6 for row in z), "cell range")
+        slacks = []
+        for j, p, i, q in edges:
+            if primary:
+                value = degree_sign(j + p) * (z[i][q] - z[j][p])
+            elif (i + q) % 2 == 1:
+                value = z[i][q] - z[j][p]
+            else:
+                value = z[j][p] - z[i][q]
+            slacks.append(value)
+        control(log, title + "_arrow_order", min(slacks), -1, nonnegative)
+        expected = sum((6 - s) * (len(z) - s - 1) for s in range(1, 6))
+        control(log, title + "_page_coverage", len(edges), len(edges) - 1,
+                lambda x: x == expected)
+        if primary:
+            rows = [sum(degree_sign(j + p) * math.comb(5, p) * v
+                        for p, v in enumerate(row)) for j, row in enumerate(z)]
+        else:
+            rows = []
+            for j, row in enumerate(z):
+                values = [row[sum(bits)] for bits in itertools.product(range(2), repeat=5)]
+                rows.append(sum(degree_sign(j + bin(i).count("1")) * v
+                                for i, v in enumerate(values)))
+        free = (3, 5, 6, 7) if len(z) == 9 else (3, 5, 6)
+        control(log, title + "_unspecified_rows", min(rows[j] for j in free),
+                -1, nonnegative)
+        control(log, title + "_quartic_row", rows[4], -rows[4], positive)
+        if len(z) == 10:
+            control(log, "upper_cubic_row", rows[7], -rows[7], positive)
+            control(log, "upper_linear_gain", z[6][1] - z[8][0], 0, positive)
+        answer.append((d, rows, edges, slacks))
+    return answer
+
+
+def degree_partitions(total, count, cap):
+    if count == 0:
+        if total == 0:
+            yield ()
+        return
+    for head in range((total + count - 1) // count, min(total, cap) + 1):
+        for tail in degree_partitions(total - head, count - 1, head):
+            yield (head,) + tail
+
+
+def capacities(primary, log):
+    # Number of surviving independent deletions on a G-dimensional bottom.
+    cap = {}
+    for g in range(1, 8):
+        for r in range(5 * g + 1):
+            if primary:
+                row = tuple((g - r // 5) * math.comb(5, p)
+                            - math.comb(r % 5, p) for p in range(1, 6))
+            else:
+                shapes = list(degree_partitions(r, g, 5))
+                row = tuple(min(sum(binomial(5, p) - binomial(i, p)
+                                    for i in shape) for shape in shapes)
+                            for p in range(1, 6))
+            require(min(row) >= 0, "negative capacity")
+            cap[g, r] = row
+    for p in range(1, 6):
+        loss = min(cap[g, r - 1][p - 1] - cap[g, r][p - 1]
+                   for g, r in cap if r > 0)
+        control(log, "deletion_monotone_" + str(p), loss, -1, nonnegative)
+    control(log, "linear_relation_count",
+            sum(abs(row[0] + r - 5 * g) for (g, r), row in cap.items()), 1, zero)
+    return cap
+
+
+def pairs(primary):
+    rows = []
+    if primary:
+        for m in range(14, 16):
+            for a in range(6, m - 7):
+                rows.append((8, a, m - a))
+            for a in range(7, m - 6):
+                rows.append((9, a, m - a))
+                if m - a == 7:
+                    rows.append((8, a, m - a))
+    else:
+        for a, b in itertools.product(range(1, 16), repeat=2):
+            if a + b > 15:
+                continue
+            if (a >= 6 and b >= 8) or (a >= 7 and b >= 7):
+                rows.append((8, a, b))
+            if min(a, b) >= 7:
+                rows.append((9, a, b))
+    return sorted(rows)
+
+
+def grid_primary(L, a, b, cap, metadata):
+    results = []
+    reserve = 4 if L == 9 or b == 7 else 2
+    for g in range(1, a - reserve + 1):
+        for v in range(a - reserve - g + 1):
+            xmax = min(a - 4, a - reserve - g - v)
+            if L == 8 and b == 7:
+                xmax = 0
+            for x in range(xmax + 1):
+                tops = range(1, b - 3) if L == 9 else (0,)
+                for t in tops:
+                    R = min(5 * t, a + t - 3 - x) if t else 0
+                    for u in range(b - 3):
+                        for r in range(1 + min(5 * (g - 1), b + g + v - 3 - u)):
+                            c4 = max(15, 15 * g - 5 * r) + 5 * v - b - g - v + 3 + u + r
+                            c = (g, u, 5 * g - r + v, 0, c4, 0, 0, 5 * t - R, x, t)
+                            margins = []
+                            for z, (d, rows, edges, slacks) in zip(WEIGHTS, metadata):
+                                if len(z) != L + 1:
+                                    continue
+                                score = sum(n * w for n, w in zip(c, rows)) - (a + b) * d
+                                for p in range(1, 6):
+                                    score += degree_sign(p) * (z[2][p - 1] - z[0][p]) * cap[g, r][p - 1]
+                                    if t:
+                                        score += degree_sign(p) * (z[7][6 - p] - z[9][5 - p]) * cap[t, R][p - 1]
+                                if t:
+                                    score += (z[6][1] - z[8][0]) * max(0, 5 * x - a - b + t + 1)
+                                margins.append(score)
+                            results.append((g, u, v, r, x, t, tuple(margins)))
+    return sorted(results)
+
+
+def grid_independent(L, a, b, cap):
+    sizes = [binomial(5, p) for p in range(6)]
+    out = []
+    m = a + b
+    # Enumerate total even edges and number of degree-one columns first.
+    for h, n, t in itertools.product(range(1, a), range(m + 1), range(b + 1)):
+        if (L == 9 and not 1 <= t <= b - 4) or (L == 8 and t):
+            continue
+        if n + 3 > b + h:
+            continue
+        for g, u, x in itertools.product(range(1, h + 1), range(n + 1), range(a)):
+            r = n - u
+            v = h - g
+            if 5 * g < 5 + r or u + 4 > b:
+                continue
+            if L == 9:
+                if h + x + 4 > a:
+                    continue
+            elif b == 7:
+                if x or h + 4 > a:
+                    continue
+            elif h + x + 2 > a or x + 4 > a:
+                continue
+            q = b + h - n - 3
+            bottom = 15 * g - min(15 * (g - 1), 5 * r)
+            counts = [g, u, 5 * g + v - r, 0, bottom + 5 * v - q, 0, 0, 0, x]
+            if t:
+                counts[7] = max(0, 4 * t + 3 + x - a)
+                counts.append(t)
+            scores = []
+            for z in WEIGHTS:
+                if len(z) != len(counts):
+                    continue
+                cells = [[count * size for size in sizes] for count in counts]
+                for i, amount in enumerate(cap[g, r]):
+                    cells[0][i + 1] -= amount
+                    cells[2][i] -= amount
+                if t:
+                    for i, amount in enumerate(cap[t, 5 * t - counts[7]]):
+                        cells[9][4 - i] -= amount
+                        cells[7][5 - i] -= amount
+                    gain = 5 * x - min(5 * x, m - 1 - t)
+                    cells[8][0] -= gain
+                    cells[6][1] -= gain
+                # Lower substitutions may be negative after a debit. Only the
+                # signed linear functional is used on these formal vectors.
+                total = [0, 0]
+                for j, (row, w) in enumerate(zip(cells, z)):
+                    total[j % 2] += row[0]*w[0] + row[2]*w[2] + row[4]*w[4]
+                    total[1-j % 2] += row[1]*w[1] + row[3]*w[3] + row[5]*w[5]
+                scores.append(total[0] - total[1] - max(map(max, z)) * m)
+            out.append((g, u, v, r, x, t, tuple(scores)))
+    return sorted(out)
+
+
+def grids(primary, log):
+    meta = degree_weights(primary, log)
+    cap = capacities(primary, log)
+    output = []
+    for L, a, b in pairs(primary):
+        if primary:
+            rows = grid_primary(L, a, b, cap, meta)
+        else:
+            rows = grid_independent(L, a, b, cap)
+        key = "L%d_a%d_b%d" % (L, a, b)
+        require(rows and all(y[:6] < z[:6] for y, z in zip(rows, rows[1:])),
+                "missing or repeated cases " + key)
+        margin = min(max(y[-1]) for y in rows)
+        control(log, key + "_strict_margin", margin, 0, positive)
+        output.append((L, a, b, len(rows), margin, rows))
+    return {"arrows": meta, "capacities": sorted(cap.items()), "counts": output}
+
+
+def leaf_counts(primary, p, m):
+    limit = 4 * m - 2
+    rows = []
+    if primary:
+        for n, j, letter in itertools.product(range(limit // (p - 2) + 1),
+                                               range(1, limit + 1), range(2)):
+            if n < j - j // p:
+                continue
+            length = 1 + (p - 2) * n + j
+            excess = p * n - j + letter - length
+            if length <= limit and excess >= 0:
+                rows.append((n, j, letter, length, excess))
+    else:
+        # Invert the original bit and translation equations before using loss.
+        for length in range(1, limit + 1):
+            for excess, letter in itertools.product(range(2 * limit + 1), range(2)):
+                if (excess + 1 - letter) % 2:
+                    continue
+                shift = (excess + 1 - letter) // 2
+                num = length + excess - letter - p * shift
+                if num <= 0 or num % (p - 1):
+                    continue
+                loss = num // (p - 1)
+                if shift >= -(loss // p):
+                    rows.append((shift + loss, loss, letter, length, excess))
+    return sorted(rows)
+
+
+def path_bound(primary, m, one, changes):
+    # Generic cap. Isolated single-letter runs use a stronger bound below.
+    if primary:
+        if changes <= 1:
+            return one + 2 * m - 1
+        return max(one + 2 * m - 1, 4 * m - 6)
+    bounds = []
+    for i in range(changes + 1):
+        total = 0
+        for j in (i, changes - i):
+            if j < 2:
+                total += one
+            elif j == 2:
+                total += 2 * m - 3
+            else:
+                total += 2 * m - 1
+        bounds.append(total)
+    return max(bounds)
+
+
+def power_pairs(primary, p, u):
+    if primary:
+        return [(i, p - i - 1) for i in range(u + 1) if p - i - 1 <= u]
+    return [(i, j) for i in range(u + 1) for j in range(u + 1)
+            if i + j + 1 == p and binomial_mod(p - 1, i, p)]
+
+
+def binomial_mod(n, i, p):
+    row = [1]
+    for unused in range(n):
+        row = [(x + y) % p for x, y in zip([0] + row, row + [0])]
+    return row[i]
+
+
+def transfer(primary, log):
+    m = 13
+    L = 2 * m - 6 - 3
+    u = m - 3 - 1
+    p = 17
+    leaves = leaf_counts(primary, p, m)
+    survivors = []
+    for n, j, letter, length, excess in leaves:
+        if excess == 0:
+            bound = 2 * u
+        elif excess == 1:
+            bound = L + u
+        else:
+            bound = path_bound(primary, m, L, excess)
+        if length <= bound:
+            survivors.append((length, excess, letter))
+    control(log, "loss_no_scalar", sum(1 - row[2] for row in survivors), 1, zero)
+    control(log, "loss_no_spectator", p - max(x[1] for x in leaves), 0, positive)
+    control(log, "loss_three_six_runs",
+            min(k - path_bound(primary, m, L, d) for n, j, b, k, d in leaves if n == 3),
+            0, positive)
+    # Verify all insertions in the sixteenth power.
+    long_terms = []
+    for length, excess, letter in survivors:
+        bound = 2 * m - 1 if excess else u
+        control(log, "unit_restriction_" + str(length), length - bound, 0, positive)
+    if primary:
+        for counts in itertools.product(range(p), repeat=len(survivors)):
+            if sum(counts) == 0 or sum(counts) >= p:
+                continue
+            k = p - 1 + sum(i * (s[0] - 1) for i, s in zip(counts, survivors))
+            d = sum(i * s[1] for i, s in zip(counts, survivors))
+            long_terms.append((k, d))
+    else:
+        states = [(0, 0)]
+        for unused in range(p - 1):
+            next_states = {}
+            for k, d in states:
+                for length, excess, tag in [(1, 0, 0)] + survivors:
+                    next_states[(length + k, d + excess)] = 1
+            states = sorted(next_states)
+        long_terms = [s for s in states if s != (p - 1, 0)]
+    margins = []
+    for k, d in long_terms:
+        bound = 2 * u if d == 0 else path_bound(primary, m, L, d) if d <= 4 else 4 * m - 2
+        margins.append(k - bound)
+    control(log, "unchanged_pair_power", min(margins), 0, positive)
+    pp = power_pairs(primary, 17, u)
+    control(log, "top_kernel_at_17", min(min(x) for x in pp), 6,
+            lambda x: x >= m - 6)
+    tests = []
+    for prime, half, small, cut in ((19, 13, 6, 3), (23, 14, 6, 3), (23, 15, 6, 3)):
+        name = "p%d_m%d" % (prime, half)
+        one = 2 * half - small - 3
+        cap = half - cut - 1
+        control(log, name + "_test_leaf", 3 * (prime - 2) + 1 - (4 * half - 2),
+                -1, nonnegative)
+        control(log, name + "_test_tie", prime - 1 - one, 0, positive)
+        control(log, name + "_single_cap", prime - 1 - 2 * cap, -1, nonnegative)
+        control(log, name + "_test_path", 2 * prime - 2 - (2 * half - 1 + cap),
+                0, positive)
+        pairs_out = power_pairs(primary, prime, cap)
+        if pairs_out:
+            control(log, name + "_kernel_cutoff", min(min(q) for q in pairs_out),
+                    half - small - 1, lambda x: x >= half - small)
+        if prime == 23:
+            control(log, name + "_frobenius", 2 * prime - 3 - (2 * half - 1), 0, positive)
+            if primary:
+                defects = [(i, j, prime - 1 - i - j) for i in range(cap + 1)
+                           for j in range(half - small + 1) if 0 <= prime - 1 - i - j <= cap]
+            else:
+                defects = [q for q in itertools.product(range(cap + 1), repeat=3)
+                           if q[1] + small <= half and sum(q) == prime - 1]
+            gap = min(i + k - cap for i, j, k in defects)
+            control(log, name + "_line_filtration", gap, 0, positive)
+        else:
+            defects = []
+        tests.append((name, one, cap, pairs_out, sorted(defects)))
+    control(log, "transport_uniform", 23 - 8 - (2 * 8 - 1), -1, nonnegative)
+    control(log, "descent_through_11", 11 + 2 - m, -1, nonnegative)
+    return {"loss": leaves, "retained": survivors, "words": sorted(long_terms),
+            "top": pp, "tests": tests}
+
+
+def contract(word, rank):
+    for j in range(len(word) - 1):
+        v = word[j]
+        if v < rank and v % 2 == 0 and word[j + 1] == v + 1:
+            yield word[:j] + word[j + 2:]
+
+
+def wedge_pairs(word, rank):
+    for v in range(0, rank, 2):
+        if v not in word and v + 1 not in word:
+            yield tuple(sorted(word + (v, v + 1)))
+
+
+def exterior_primary(word, rank):
+    # Identify the nondegenerate covectors by the form. Work with 4 times
+    # the difference in the contraction identity. A radical factor kills it.
+    result = {}
+    if max(word) < rank:
+        result[word] = 4
+    for q in contract(word, rank):
+        if max(q) < rank:
+            for w in wedge_pairs(q, rank):
+                result[w] = result.get(w, 0) - 4
+        for r in contract(q, rank):
+            for a in wedge_pairs(r, rank):
+                for w in wedge_pairs(a, rank):
+                    result[w] = result.get(w, 0) + 1
+    return sorted((k, v) for k, v in result.items() if v)
+
+
+def exterior_independent(word, rank):
+    # Matrix entry in the exterior basis by intersection of pair deletions.
+    if any(j >= rank for j in word):
+        return []
+    out = []
+    for target in itertools.combinations(range(rank), 4):
+        value = 4 if target == word else 0
+        common = tuple(v for v in target if v in word)
+        for tail in itertools.combinations(common, 2):
+            old = [v for v in word if v not in tail]
+            new = [v for v in target if v not in tail]
+            if old[0] // 2 == old[1] // 2 and new[0] // 2 == new[1] // 2:
+                value -= 4
+        if all((v ^ 1) in word for v in word) and all((v ^ 1) in target for v in target):
+            value += 4
+        if value:
+            out.append((target, value))
+    return out
+
+
+def degree_exterior(primary, log):
+    out = []
+    for rank in range(2, 9, 2):
+        rows = []
+        for word in itertools.combinations(range(8), 4):
+            if primary:
+                differences = exterior_primary(word, rank)
+            else:
+                differences = exterior_independent(word, rank)
+            rows.append((word, differences))
+        errors = sum(len(row) for word, row in rows)
+        if rank <= 6:
+            control(log, "alternating_rank_" + str(rank), errors, 1, zero)
+        else:
+            witness = sum(abs(v) for w, row in rows if w == (0, 2, 4, 6) for t, v in row)
+            control(log, "alternating_eight_failure", witness, 0, positive)
+        out.append((rank, rows))
+    if primary:
+        # Two orders of the vertices and three receiving slots.
+        trace = 0
+        for order in itertools.permutations(range(2)):
+            for j in range(3):
+                for perm in itertools.permutations(range(5)):
+                    inv = sum(perm[i] > perm[k] for k in range(5) for i in range(k))
+                    trace += degree_sign(inv + j + 4 * order[0]) * degree_sign(inv + 3 * j)
+    else:
+        trace = math.factorial(5) * 2 * sum((-1) ** (4 * j) for j in range(3))
+    control(log, "seven_slot_at_five", trace % 5, 1, zero)
+    control(log, "seven_slot_large_primes", trace, trace * 7,
+            lambda x: x == 2 ** 4 * 3 ** 2 * 5)
+    return {"equation": out, "trace": trace}
+
+
+def nineteen(primary, log):
+    p, m = 19, 14
+    leaves = leaf_counts(primary, p, m)
+    results = []
+    for parity in (0, 1):
+        u = 9 + parity
+        one = 17 + 2 * parity
+        retained = []
+        for n, j, eps, k, d in leaves:
+            if d == 0:
+                limit = 2 * u
+            elif d == 1:
+                limit = one + u
+            elif d == 2:
+                if primary:
+                    limit = max(2 * one, 2 * m - 3 + u, m - 1 + u)
+                else:
+                    limit = max(sum(pair) for pair in ((one, one), (u, 25), (13, u)))
+            else:
+                limit = path_bound(primary, m, one, d)
+            if k <= limit:
+                retained.append((k, d, eps))
+        if parity:
+            control(log, "odd_19_retained_scalar", sum(1 - e for k, d, e in retained), 1, zero)
+            control(log, "odd_19_letter_unit", min(k - (u if d == 0 else 2 * m - 1)
+                    for k, d, eps in retained), 0, positive)
+            long_gap = min(k + p - 2 - (path_bound(primary, m, one, d) if d else 2 * u)
+                           for k, d, eps in retained)
+            control(log, "odd_19_inserted_power", long_gap, 0, positive)
+            control(log, "odd_19_input_powers", min(min(pair) for pair in power_pairs(primary, p, u)),
+                    7, lambda x: x >= 8)
+        else:
+            control(log, "even_19_strict", len(retained), 1, zero)
+            control(log, "even_19_frobenius", p - 1 - one, 0, positive)
+            control(log, "even_19_rectangle", 7 - 2 * (7 + 1 - 4) + 2, 0, positive)
+            edge = math.comb(12, 6) if primary else binomial(12, 6)
+            control(log, "pascal_correction", (-edge) % p, 0, positive)
+        results.append((parity, retained, power_pairs(primary, p, u)))
+    return (leaves, results)
+
+
+def volume(primary, log):
+    rows = []
+    for word in itertools.combinations(range(8), 4):
+        if primary:
+            # Transfer complementary dual basis elements back by the inverse form.
+            complement = [v for v in range(8) if v not in word]
+            normal = sum(v > u for v in word for u in complement)
+            moved = [v ^ 1 for v in complement]
+            normal += sum(1 for v in complement if v % 2 == 0)
+            normal += sum(moved[i] > moved[j] for j in range(4) for i in range(j))
+            target = tuple(sorted(moved))
+            value = 4 * degree_sign(normal)
+            lhs = exterior_primary(word, 8)
+        else:
+            singles = [v for v in word if (v ^ 1) not in word]
+            missing = [v for v in range(8) if v not in word and (v ^ 1) not in word]
+            target = tuple(sorted(singles + missing))
+            value = 4 * degree_sign(len(missing) // 2)
+            lhs = exterior_independent(word, 8)
+        require(lhs == [(target, value)], "complementary exterior pairing")
+        rows.append((word, target, value))
+    control(log, "hodge_negative_block", sum(v < 0 for i, j, v in rows), 0,
+            lambda x: x == math.comb(4, 2) * 4 * 2)
+    return rows
+
+
+def sections(primary, log):
+    # Test the ordered inequalities on actual shifted degrees as well as
+    # their limiting (smallest-gap) indices.
+    margins = []
+    for e in (1, 5, 7, 11, 13, 17, 19, 23):
+        for D in range(5, 33):
+            w = e * (D + 1)
+            if D % 2 == 0:
+                if primary:
+                    f = min(3 * w + e - (2 * w + x)
+                            for x in range(0, w, 2 * e))
+                    g = min(3 * w + d + e - (3 * w + x)
+                            for d in range(0, w, 2 * e) for x in range(0, d + 1, 2 * e))
+                    h = 4 * w - max(3 * w + x for x in range(0, w, 2 * e))
+                else:
+                    # Write x = Delta - 2ei and d = x + 2ej.
+                    f = min(2 * e * (i + 1) for i in range(1 + D // 2))
+                    g = min(e * (1 + 2 * j) for j in range(1 + D // 2))
+                    h = e
+                margins.append((e, D, f, g, h))
+            else:
+                if primary:
+                    f = min(x + y - e * D for x in range(0, w, 2 * e)
+                            for y in range(0, w, 2 * e) if x + y >= w)
+                    g = min(i + j for i in range(e, w, 2 * e)
+                            for j in range(e, w, 2 * e))
+                else:
+                    f = w - D * e
+                    g = e + e
+                margins.append((e, D, f, g, w))
+    for parity, fields in enumerate((("even_cubic", "even_coordinate", "even_fourth"),
+                                     ("odd_order", "odd_double", "four_variable_dual"))):
+        for j, name in enumerate(fields):
+            control(log, name, min(row[2 + j] for row in margins if row[1] % 2 == parity),
+                    0, positive)
+    return margins
+
+
+def degree_rank_rows(primary):
+    out = []
+    for parity, product, seven in ((0, 0, 0), (1, 0, 0), (0, 1, 0),
+                                     (1, 1, 0), (0, 1, 1), (1, 1, 1)):
+        if primary:
+            low = 7 - parity
+            other = 7 + (product if parity else seven)
+            rows = [(a, b) for a in range(low, 16) for b in range(other, 16 - a)]
+        else:
+            rows = []
+            for m in range(2, 16):
+                for a in range(1, m):
+                    b = m - a
+                    if parity:
+                        if a - 2 <= 3 or b - 3 <= 3:
+                            continue
+                        if product and 2 * (b // 2) <= 6:
+                            continue
+                    elif min(a - 1, b - 1) <= 5 or (seven and b - 1 <= 6):
+                        continue
+                    rows.append((a, b))
+        out.append((parity, product, seven, sorted(rows)))
+    return out
+
+
+def koszul(primary, log):
+    cones = []
+    for k in range(1, 6):
+        if primary:
+            limit = sum(min(math.comb(5, i), math.comb(5, i - k))
+                        for i in range(k, 6))
+            if k == 1:
+                limit = sum(math.comb(4, i) for i in range(5))
+        else:
+            monomials = list(itertools.product(range(2), repeat=5))
+            if k == 1:
+                limit = sum(w[0] for w in monomials)
+            else:
+                # Maximum number of disjoint source-target pairs, allowing
+                # every linear map of the indicated exterior degree.
+                pool = list(monomials)
+                limit = 0
+                for word in monomials:
+                    for item in pool:
+                        if sum(item) + k == sum(word):
+                            pool.remove(item)
+                            limit += 1
+                            break
+        total = 2 * (2 ** 5 - limit)
+        control(log, "two_copy_degree_" + str(k), total, 30, lambda x: x >= 32)
+        cones.append((k, limit, total))
+    if primary:
+        even = sum(math.comb(4, j) for j in range(0, 5, 2))
+        odd = sum(math.comb(4, j) for j in range(1, 5, 2))
+    else:
+        images = [w for w in itertools.product(range(2), repeat=5) if w[0] == 0]
+        even = sum(1 for w in images if sum(w) % 2 == 0)
+        odd = len(images) - even
+    control(log, "koszul_exact", 2 * (even + odd), 30, lambda x: x == 2 ** 5)
+    return {"regular": (even, odd), "cone_limits": cones}
+
+
+def dvr(primary, log):
+    profiles = []
+    for a, b in ((6, 7), (6, 8), (7, 7), (7, 8)):
+        if primary:
+            P = [1] * (a - max(1, b - a)) + [2] * max(1, b - a)
+            Q = [1] * (b - int(a == b)) + [2] * int(a == b)
+        else:
+            candidates = ((x, y) for x in itertools.combinations_with_replacement((1, 2), a)
+                          for y in itertools.combinations_with_replacement((1, 2), b)
+                          if sum(x) == sum(y) and max(x) == 2)
+            first, second = min(candidates, key=lambda pair: sum(pair[0]))
+            P, Q = list(first), list(second)
+        title = "arc_%d_%d" % (a, b)
+        control(log, title + "_balance", sum(P) - sum(Q), 1, zero)
+        control(log, title + "_gap", max(P) - min(Q), 0, positive)
+        control(log, title + "_exponent_cap", max(P + Q), 3, lambda x: x <= 2)
+        if a != b:
+            control(log, title + "_odd_annihilator", max(Q) - min(Q), 1, zero)
+        profiles.append((a, b, P, Q, sum(P), Q.count(1) - P.count(1)))
+    return profiles
+
+
+def rectangles(primary):
+    # Tuple (chosen rank, earlier opposite, later chosen, opposite prefix
+    # ranks). Zero ranks permit direct compression on the other arrow.
+    data = []
+    for rank in (6, 7):
+        other = 13 - rank
+        need = 4 if rank == 6 else 3
+        opp_need = 7 - need
+        if primary:
+            for r, s in itertools.product(range(14), repeat=2):
+                if r + s < rank:
+                    continue
+                for i in range(min(r, other) + 1):
+                    for j in range(min(s, other) + 1):
+                        if i + j > r + s - rank:
+                            continue
+                        if i * j == 0 and r + s < rank + need:
+                            continue
+                        if i <= 1 and rank - r + i < opp_need:
+                            continue
+                        if j <= 1 and rank - s + j < opp_need:
+                            continue
+                        if rank == 6 and ((r >= 4 and i < 2) or (s >= 4 and j < 2)):
+                            continue
+                        data.append((rank, r, s, i, j))
+        else:
+            side = []
+            for q in range(other + 1):
+                for pivots in range(14 - q):
+                    size = pivots + q
+                    if q < 2:
+                        if 13 - pivots < other + opp_need:
+                            continue
+                        if other == 7 and size > 3:
+                            continue
+                    side.append((size, q, pivots))
+            for (r, i, a), (s, j, b) in itertools.product(side, repeat=2):
+                if a + b < rank:
+                    continue
+                if not min(i, j) and r + s - need < rank:
+                    continue
+                data.append((rank, r, s, i, j))
+    return sorted(data)
+
+
+def change_cap(primary, caps, d, all_double):
+    if d == 0:
+        return 8 if all_double else 12
+    if d == 1 and all_double:
+        return 15
+    if primary:
+        return min(25, 12 + 7 * (d // 2) + 4 * (d % 2))
+    return max(min(25, 12 + sum(caps[(start + i) % 2] - 12 for i in range(d)))
+               for start in range(2))
+
+
+def double_cap(primary, caps, excess, scalar):
+    if not scalar:
+        return min(50, 24 + 4 * excess)
+    if primary:
+        if excess == 1:
+            return 15 + 8
+        if excess == 3:
+            return max(19 + 15, 24 + 8, 24 + 2 * 4)
+        return min(50, 24 + 4 * excess)
+    best = 0
+    for left in range(excess + 1):
+        for right in range(excess + 1 - left):
+            if (excess - left - right) % 2:
+                continue
+            full = left + right == excess
+            best = max(best, change_cap(False, caps, left, full)
+                       + change_cap(False, caps, right, full))
+    return best
+
+
+def thirteen(primary, log):
+    rect = rectangles(primary)
+    caps = []
+    for k in (6, 7):
+        rows = [(r, s) for rank, r, s, i, j in rect if rank == k]
+        cap = max(25 - r - s for r, s in rows)
+        capped = max(min(9, 13 - r) + min(9, 13 - s) - 1 for r, s in rows)
+        control(log, "p13_imbalance_" + str(k), cap, 24, lambda x: x <= 22 - k)
+        control(log, "p13_double_" + str(k), capped, 16, lambda x: x <= 15)
+        caps.append(cap)
+    leaves = leaf_counts(primary, 13, 13)
+    possible = []
+    for n, j, letter, k, d in leaves:
+        if not letter:
+            bound = double_cap(primary, caps, d, True)
+            control(log, "p13_scalar_%d_%d" % (n, j), k - bound, 0, positive)
+        elif d != 0 or k <= 16:
+            limit = 8 if d == 0 else change_cap(primary, caps, d, False)
+            control(log, "p13_unit_%d_%d" % (n, j), k - limit, 0, positive)
+            possible.append((k, d))
+    words = []
+    if primary:
+        for count in range(1, 13):
+            for factors in itertools.combinations_with_replacement(possible, count):
+                k = 12 - count + sum(pair[0] for pair in factors)
+                if k <= 50:
+                    words.append((k, sum(pair[1] for pair in factors)))
+        words = sorted(dict.fromkeys(words))
+    else:
+        choices = [(1, 0)] + possible
+        layer = [(0, 0)]
+        for unused in range(12):
+            states = {}
+            for (k, d), (length, change) in itertools.product(layer, choices):
+                if k + length <= 50:
+                    states[(k + length, d + change)] = 1
+            layer = sorted(states)
+        words = [item for item in layer if item[0] > 12]
+    gap = min(k - (16 if d == 0 else double_cap(primary, caps, d, False))
+              for k, d in words)
+    control(log, "p13_power", gap, 0, positive)
+    even_pairs = power_pairs(primary, 13, 7)
+    odd_pairs = power_pairs(primary, 13, 8)
+    control(log, "p13_even_quotient", min(i for i, j in even_pairs), 4, lambda x: x >= 5)
+    control(log, "p13_primitive_glue", 13 - (2 * 7 - 13), 0, positive)
+    step = min(i for i, j in odd_pairs)
+    control(log, "p13_short_strings", step - 1 - (7 - (step + 1)), -1, nonnegative)
+    return {"cuts": rect, "caps": caps, "loss": leaves, "power": words,
+            "even_top_error": even_pairs, "odd_top_error": odd_pairs}
+
+
+def degree_fifteen(primary, log):
+    rows = []
+    if primary:
+        degs = [(d, j) for d in range(3, 11, 2) for j in range(1, 11, 2)
+                if d + j + 4 <= 10]
+    else:
+        degs = sorted(dict.fromkeys((d, j) for l in range(1, 10, 2)
+                                    for d in range(3, l, 2) for j in range(1, 10 - l, 2)))
+    for d, j in degs:
+        for k in range(1, 6 if j == 1 else 4):
+            if primary:
+                low = 29 - 4 * k if d == 3 else 29
+                if j == 1:
+                    high = math.comb(6 - k, 2) + math.comb(k, 3) - (3 if k == 5 else 0)
+                else:
+                    high = 15 - k
+            else:
+                cubics = list(itertools.combinations_with_replacement(range(5), 3))
+                lost = 5 * k + 6 - k if d == 3 else 6
+                low = len(cubics) - lost
+                if j == 1:
+                    base = sum(1 for i, h in itertools.combinations_with_replacement(range(5), 2)
+                               if i >= k and h >= k)
+                    triples = sum(1 for tri in itertools.combinations(range(k), 3)
+                                  if k < 5 or 0 not in tri or 1 not in tri)
+                    high = base + triples
+                else:
+                    high = len(list(itertools.combinations_with_replacement(range(5), 2))) - k
+            rows.append((d, j, k, low, high))
+        gap = min(low - high for i, h, k, low, high in rows if (i, h) == (d, j))
+        control(log, "D15_cubic_%d_%d" % (d, j), gap, 0, positive)
+    control(log, "D15_missing_bivector", math.comb(5, 2) - (6 + 4 - 1), 0, positive)
+    control(log, "D15_six_pairs", binomial(4, 2) + 1 - 6, 0, positive)
+    control(log, "D15_primitive_gluing", 23 - 2 * 8, 0, positive)
+    control(log, "D15_low_output", 23 - 8 - 2 * 7, 0, positive)
+    if primary:
+        singles = max(min(14 - r, 10) + min(14 - s, 10) - 1
+                      for r in range(15) for s in range(15)
+                      if r + s >= 10 or (r + s == 9 and min(r, s) < 4))
+    else:
+        singles = max(left + right - 1 for left in range(1, 11) for right in range(1, 11)
+                      if 28 - left - right >= 10)
+    control(log, "p19_frobenius_double", 18 - singles, 0, positive)
+    control(log, "p19_two_paths", 36 - 2 * singles, 0, positive)
+    control(log, "p19_order_test", 18 - 8 - 9, 0, positive)
+    return rows, singles
+
+
+def boundary_checks(primary, log):
+    leaves = leaf_counts(primary, 17, 14)
+    if primary:
+        shifts = min(27, 13 + 2 * 5)
+        cap = max(2 * shifts, 18 + 27)
+        longest = max(a for a in range(15) if a * 10 <= 14)
+        bounds = [18, 23, 27]
+    else:
+        # Prefix imbalances alternate. The final parity has 14 labels.
+        bounds = []
+        for changes in range(1, 4):
+            best = 0
+            for q in itertools.product(range(-5, 6), repeat=changes):
+                best = max(best, min(27, 13 + sum(x * degree_sign(i) for i, x in enumerate(q))))
+            bounds.append(best)
+        cap = max(bounds[i] + bounds[2 - i] for i in range(3))
+        longest = max(sum(x == 10 for x in shape) for shape in degree_partitions(14, 14, 10))
+    control(log, "p17_m14_third_order", min(k for n, j, eps, k, d in leaves if n == 3) - cap,
+            0, positive)
+    control(log, "p17_m14_scalar", 32 - (bounds[0] + 10), 0, positive)
+    control(log, "p17_m14_pair_power", 32 + 15 - cap, 0, positive)
+    control(log, "p17_m14_even_exponent", min(i for i, j in power_pairs(primary, 17, 9)),
+            6, lambda x: x >= 7)
+    control(log, "p19_top_odd_image", longest, 2, lambda x: x <= 1)
+    control(log, "p19_primitive_pair", 19 - 8 - 2 * (6 - 1), 0, positive)
+    return leaves, bounds, cap, longest
+
+
+def degree_certificate(primary):
+    log = {}
+    result = {"signed": grids(primary, log), "comparison": transfer(primary, log),
+              "forms": degree_exterior(primary, log), "degrees": sections(primary, log),
+              "ranks": degree_rank_rows(primary), "koszul": koszul(primary, log),
+              "profiles": dvr(primary, log), "nineteen": nineteen(primary, log),
+              "hodge": volume(primary, log), "thirteen": thirteen(primary, log),
+              "degree15": degree_fifteen(primary, log),
+              "boundary": boundary_checks(primary, log)}
+    require(len(log) >= 35, "insufficient controls")
+    result["controls"] = log
+    return result
+
+
+# Exterior quotient, doubled presentations and transgression in characteristic three
+
+
+def ternary_add(dst, row, factor):
+    for i, value in row.items():
+        z = (dst.get(i, 0) + factor * value) % 3
+        if z:
+            dst[i] = z
+        elif i in dst:
+            del dst[i]
+
+
+def column_rank(cols):
+    """Sparse left-to-right column elimination over the prime field."""
+    basis = {}
+    for col in cols:
+        x = dict(col)
+        while x:
+            i = min(x)
+            if i not in basis:
+                basis[i] = {j: v * x[i] % 3 for j, v in x.items()}
+                break
+            ternary_add(x, basis[i], -x[i])
+    return len(basis)
+
+
+def row_rank(cols):
+    """Transpose first, then eliminate all rows by descending pivot column."""
+    rows = {}
+    for c, col in enumerate(cols):
+        for r, val in col.items():
+            if val % 3:
+                rows.setdefault(r, {})[c] = val % 3
+    a = list(rows.values())
+    done = 0
+    for c in reversed(range(len(cols))):
+        pick = next((j for j in range(done, len(a)) if c in a[j]), -1)
+        if pick == -1:
+            continue
+        a[done], a[pick] = a[pick], a[done]
+        u = a[done]
+        for i in range(len(a)):
+            if i != done and c in a[i]:
+                v = a[i]
+                t = v[c] * u[c]
+                for j in u:
+                    w = (v.get(j, 0) - t * u[j]) % 3
+                    if w:
+                        v[j] = w
+                    else:
+                        v.pop(j, None)
+        done += 1
+    return done
+
+
+def matrix_code(cols):
+    return digest([sorted(col.items()) for col in cols])
+
+
+# A split test complex in indices 0,...,4 with one unpaired generator
+# in index zero. Pair 5 -> 6 tests cubes.
+DEG = (0, 0, 0, 1, 1, 1, 2, 2, 3, 3, 4)
+ARROWS = ((0, 3), (1, 4), (5, 6), (7, 8), (9, 10))
+
+
+def sort_tensor(t):
+    a = list(t)
+    sign = 1
+    for i in range(1, len(a)):
+        j = i
+        while j and a[j] < a[j - 1]:
+            if DEG[a[j]] * DEG[a[j - 1]] % 2 == 0:
+                sign = -sign
+            a[j], a[j - 1] = a[j - 1], a[j]
+            j -= 1
+    for x, y in zip(a, a[1:]):
+        if x == y and DEG[x] % 2 == 0:
+            return (), 0
+    return tuple(a), sign
+
+
+def tensor_d(t):
+    image = {}
+    move = dict(ARROWS)
+    sign = 1
+    for j, x in enumerate(t):
+        if x in move:
+            u, s = sort_tensor(t[:j] + (move[x],) + t[j + 1:])
+            if s:
+                ternary_add(image, {u: 1}, s * sign)
+        if DEG[x] % 2:
+            sign = -sign
+    return image
+
+
+def tensor_test():
+    result = {}
+    for n in (4, 5):
+        for t in itertools.combinations_with_replacement(range(len(DEG)), n):
+            if sum(DEG[x] for x in t) > 4 or sort_tensor(t)[1] == 0:
+                continue
+            val = tensor_d(t)
+            for s in range(n - 1):
+                rev = t[:s] + (t[s + 1], t[s]) + t[s + 2:]
+                sign = -1 if DEG[t[s]] * DEG[t[s + 1]] % 2 == 0 else 1
+                test = tensor_d(rev)
+                ternary_add(test, val, -sign)
+                require(not test, "tensor swap law")
+            result[t] = val
+    return result
+
+
+def multi_test():
+    """Occupancy recursion and a signed formal derivative, without sorting."""
+    def occupancies(pos, size, bound):
+        if pos == len(DEG):
+            if not size:
+                yield ()
+            return
+        cap = size if DEG[pos] % 2 else min(1, size)
+        for m in range(cap + 1):
+            if m * DEG[pos] <= bound:
+                for tail in occupancies(pos + 1, size - m, bound - m * DEG[pos]):
+                    yield (m,) + tail
+
+    def expand(counts):
+        return tuple(j for j, k in enumerate(counts) for i in range(k))
+
+    result = {}
+    for n in (4, 5):
+        for counts in occupancies(0, n, 4):
+            out = {}
+            for i, j in ARROWS:
+                if not counts[i] or (counts[j] and DEG[j] % 2 == 0):
+                    continue
+                # Differentiate the last repeated factor and move its image right.
+                parity = sum(DEG[k] * counts[k] for k in range(i))
+                parity += (counts[i] - 1) * DEG[i]
+                parity += sum(counts[k] * (1 + DEG[j] * DEG[k])
+                              for k in range(i + 1, j))
+                c = list(counts)
+                c[i] -= 1
+                c[j] += 1
+                val = (counts[i] * (-1) ** parity) % 3
+                if val:
+                    out[expand(c)] = val
+            result[expand(counts)] = out
+    return result
+
+
+def complex_record(data, rank):
+    record = {}
+    for n in (4, 5):
+        dims = []
+        ranks = []
+        pieces = []
+        for j in range(5):
+            ts = sorted(t for t in data if len(t) == n and sum(DEG[x] for x in t) == j)
+            dims.append(len(ts))
+            ranks.append(rank([data[t] for t in ts]))
+            for t in ts:
+                pieces.append([t, sorted(data[t].items())])
+                if j < 4:
+                    square = {}
+                    for pair, value in data[t].items():
+                        ternary_add(square, data[pair], value)
+                    require(not square, "nonzero differential square")
+        record[str(n)] = [dims, ranks, digest(pieces)]
+    record["power"] = data[(0, 3, 3, 3)].get((3, 3, 3, 3), 0)
+    record["pair"] = [data[(0, 1, 3, 3, 3)].get(x, 0)
+                      for x in ((1, 3, 3, 3, 3), (0, 3, 3, 3, 4))]
+    record["cube"] = len(data[(2, 5, 5, 5)])
+    return record
+
+
+def contract_direct(n, j):
+    """Delete pairs with the alternating symplectic coefficient and slot sign."""
+    words = list(itertools.combinations(range(2 * n), j))
+    out = []
+    for t in words:
+        col = {}
+        for i, k in itertools.combinations(range(j), 2):
+            if t[i] % 2 == 0 and t[k] == t[i] + 1:
+                v = t[:i] + t[i + 1:k] + t[k + 1:]
+                col[v] = (-1) ** (i + k - 1) % 3
+        out.append(col)
+    pos = {t: i for i, t in enumerate(words)}
+    gram = []
+    for col in out:
+        x = {}
+        for v, c in col.items():
+            for h in range(0, 2 * n, 2):
+                if h not in v and h + 1 not in v:
+                    i = pos[tuple(sorted(v + (h, h + 1)))]
+                    ternary_add(x, {i: c}, 1)
+        gram.append(x)
+    full = [i for i, t in enumerate(words) if all((l ^ 1) in t for l in t)]
+    return out, gram, full
+
+
+def contract_subsets(n, j):
+    """Build unsigned incidence blocks, then multiply by their transposes."""
+    basis = []
+    for mask in range(1 << (2 * n)):
+        if bin(mask).count("1") == j:
+            basis.append(tuple(k for k in range(2 * n) if mask & (1 << k)))
+    basis.sort()
+    pos = {v: i for i, v in enumerate(basis)}
+    out = [{} for t in basis]
+    full = []
+    for f in range(j // 2 + 1):
+        s = j - 2 * f
+        for singles in itertools.combinations(range(n), s):
+            available = [i for i in range(n) if i not in singles]
+            for bits in itertools.product(range(2), repeat=s):
+                fixed = [2 * a + b for a, b in zip(singles, bits)]
+                for block in itertools.combinations(available, f):
+                    letters = fixed + [2 * x + b for x in block for b in (0, 1)]
+                    i = pos[tuple(sorted(letters))]
+                    if not s:
+                        full.append(i)
+                    for rem in block:
+                        out[i][tuple(sorted(x for x in letters if x // 2 != rem))] = 1
+    gram = []
+    for u in out:
+        col = {}
+        for i, v in enumerate(out):
+            z = sum(u[x] * v.get(x, 0) for x in u) % 3
+            if z:
+                col[i] = z
+        gram.append(col)
+    return out, gram, sorted(full)
+
+
+def ternary_contractions(build, rank):
+    result = {}
+    for n, j in ((3, 4), (4, 5), (3, 6), (4, 6), (5, 6)):
+        k, gram, pure = build(n, j)
+        fixed = [c.copy() for c in gram]
+        if j == 6:
+            for h in pure:
+                ternary_add(fixed[h], {i: 1 for i in pure}, 1)
+        key = str(2 * n) + "_" + str(j)
+        result[key] = [len(k), rank(k), rank(gram), rank(fixed),
+                       matrix_code(k), matrix_code(gram), matrix_code(fixed)]
+    return result
+
+
+def terms_primary():
+    alt = {}
+    for n in (4, 5, 6):
+        total = 0
+        for p in itertools.permutations(range(n)):
+            inversions = sum(p[i] > p[j] for i in range(n) for j in range(i + 1, n))
+            inverses = [p.index(j) for j in range(n)]
+            crossed = sum(inverses[i] > inverses[j]
+                          for i in range(n) for j in range(i + 1, n))
+            total += (-1) ** (inversions + crossed)
+        alt[n] = total
+    traces = []
+    for leaf, frame_start in ((4, 3), (5, 3)):
+        s = 0
+        for p in itertools.permutations(range(leaf + 1)):
+            j = p.index(leaf)
+            if j >= frame_start:
+                q = p[3:j] + p[:3] + p[j + 1:]
+                a = sum(p[i] > p[k] for i in range(len(p)) for k in range(i + 1, len(p)))
+                b = sum(q[i] > q[k] for i in range(len(q)) for k in range(i + 1, len(q)))
+                s += (-1) ** (a + b)
+        traces.append(s)
+    return [alt[4], alt[5], alt[6]] + traces
+
+
+def terms_other():
+    return [math.factorial(n) for n in (4, 5, 6)] + [
+        sum((-1) ** (d - j + 3 * (j - 4)) * math.factorial(d - 1)
+            for j in range(4, d + 1)) for d in (5, 6)]
+
+
+def syzygy_primary():
+    """Explicit Macaulay columns in five variables."""
+    def monomials(n, d):
+        if n == 1:
+            yield (d,)
+            return
+        for i in range(d + 1):
+            for x in monomials(n - 1, d - i):
+                yield (i,) + x
+
+    def multiply(m, f):
+        out = {}
+        for term in f:
+            t = list(m)
+            for i in term:
+                t[i] += 1
+            out[tuple(t)] = 1
+        return out
+
+    tables = {}
+    for name, row in (("regular", (((0,),), ((1,),), ((2,),))),
+                      ("height_two", (((0, 0),), ((1, 1),), ((0, 2), (1, 3))))):
+        nullities = []
+        for d in range(5):
+            columns = [multiply(m, f) for f in row for m in monomials(5, d)]
+            nullities.append(len(columns) - column_rank(columns))
+        tables[name] = nullities
+    return tables
+
+
+def syzygy_other():
+    """Count normal forms of the quotient instead of ranking multiplication."""
+    a = []
+    b = []
+    for s in range(5):
+        def count(d, n):
+            return sum(1 for t in itertools.combinations_with_replacement(range(n), d))
+        size = 3 * count(s, 5)
+        a.append(size - count(s + 1, 5) + count(s + 1, 2))
+        # For x^2,y^2,xz+yw also remove xyw. Keep normal forms in x,y,z,w,t.
+        d = s + 2
+        h = sum(1 for t in itertools.combinations_with_replacement(range(5), d)
+                if t.count(0) <= 1 and t.count(1) <= 1
+                and not (0 in t and 2 in t)
+                and not (0 in t and 1 in t and 3 in t))
+        b.append(size - count(d, 5) + h)
+    return {"regular": a, "height_two": b}
+
+
+def bit_primary(m, block, lift):
+    """Apply the two maps to individual basis vectors."""
+    def shift(i, steps):
+        return {} if i % block < steps else {i - steps: 1}
+
+    def put(col, half, i, steps, c):
+        for j in shift(i, steps):
+            ternary_add(col, {half * m + j: 1}, c)
+
+    left, right = [], []
+    for col in range(2 * m):
+        h, i = divmod(col, m)
+        a, b = {}, {}
+        if h == 0:
+            put(a, 1, i, 2, -1)
+            put(b, 1, i, 2, 1)
+        else:
+            put(a, 0, i, 1, 1)
+            put(b, 0, i, 1, -1)
+        if block > 3:
+            pick = b if h else a
+            put(pick, h, i, 2, -1)
+            put(pick, h, i, m - 1, lift)
+            put(a if h else b, h, i, 1, 1)
+        left.append(a)
+        right.append(b)
+    return left, right
+
+
+def bit_other(m, block, lift):
+    """Truncated polynomial 2 by 2 matrices evaluated on block shifts."""
+    def coefficients(i, j):
+        return int(i // block == j // block and i < j)
+    def make(q_first):
+        cols = [{} for t in range(2 * m)]
+        for i in range(m):
+            for j in range(m):
+                if not coefficients(i, j):
+                    continue
+                t = int(j == i + 1)
+                sq = int(j == i + 2)
+                p = t if block > 3 else 0
+                q = -sq + lift * int(j == i + block - 1) if block > 3 else 0
+                rows = ((q, t), (-sq, p)) if q_first else ((p, -t), (sq, q))
+                for r in (0, 1):
+                    for c in (0, 1):
+                        v = rows[r][c] % 3
+                        if v:
+                            cols[j + m * c][i + m * r] = v
+        return cols
+    return make(True), make(False)
+
+
+def bit_record(build, rank):
+    result = {}
+    for m in (8, 9):
+        for block in ((m, 3) if m == 9 else (m,)):
+            for lift in (range(3) if block != 3 else range(1)):
+                name = "_".join(str(t) for t in (m, block, lift))
+                a, b = build(m, block, lift)
+                for x, y in ((a, b), (b, a)):
+                    for col in x:
+                        v = {}
+                        for j, w in col.items():
+                            ternary_add(v, y[j], w)
+                        require(not v, "composition " + name)
+                result[name] = [rank(a), rank(b), matrix_code(a), matrix_code(b)]
+    return result
+
+
+def smith_primary():
+    """Count sorted positive lists, maximum attained in the even list."""
+    result = {}
+    for a in (6, 7, 8):
+        for d in range(1, 7):
+            def lists(n):
+                return itertools.combinations_with_replacement(range(1, d + 1), n)
+            by_sum = {}
+            for p in lists(a):
+                if p[-1] == d:
+                    by_sum[sum(p)] = by_sum.get(sum(p), 0) + 1
+            pre = post = 0
+            for q in lists(8):
+                ways = by_sum.get(sum(q), 0)
+                pre += ways
+                if q[0] == d:
+                    post += ways
+            result[str(a) + "_" + str(d)] = [pre, post]
+    return result
+
+
+def smith_other():
+    """Geometric series for multiplicities by size and weight."""
+    result = {}
+    table = [[0] * 49 for n in range(9)]
+    table[0][0] = 1
+    for d in range(1, 7):
+        for n in range(1, 9):
+            for i in range(d, d * n + 1):
+                table[n][i] += table[n - 1][i - d]
+        for a in (6, 7, 8):
+            # Remove one compulsory d from the even list.
+            pre = sum(table[a - 1][s] * table[8][s + d] for s in range(7 * d + 1))
+            result[str(a) + "_" + str(d)] = [pre, table[a - 1][7 * d]]
+    return result
+
+
+def ends_primary():
+    result = {}
+    for m in (7, 8):
+        hits = []
+        for y, z in itertools.product(range(1, m - 5), repeat=2):
+            a, b = m - y - 3, m - z - 3
+            for cmp in (-1, 0, 1):
+                for i in range(1, a + 1):
+                    for j in range(1, b + 1):
+                        if a - i < 2 or b - j < 2:
+                            continue
+                        if cmp <= 0 and j - 1 < 1 + int(cmp < 0):
+                            continue
+                        if cmp >= 0 and i - 1 < 1 + int(cmp > 0):
+                            continue
+                        hits.append([a, b, cmp, i, j])
+        result[str(m)] = sorted(hits)
+    result["centers"] = []
+    for suffix in "IJ":
+        first = "IJJIJII"
+        last = first if suffix == "I" else "".join("J" if c=="I" else "I" for c in first)
+        for u in itertools.product("IJ", repeat=2):
+            word = first + "".join(u) + last[::-1]
+            if word.count("I") == word.count("J"):
+                result["centers"].append(suffix + "".join(u))
+    result["cost"] = [sum(t) for t in ((1, 1, 2, 1, 7), (1, 3, 8))]
+    return result
+
+
+def ends_other():
+    result = {}
+    for m in (7, 8):
+        # Solve the rank intervals directly by relative position.
+        result[str(m)] = sorted([a, b, c, i, j]
+                                for c in (-1, 0, 1)
+                                for a in range(3, m - 3) for b in range(3, m - 3)
+                                for i in range(2 + c if c >= 0 else 1, a - 1)
+                                for j in range(2 - c if c <= 0 else 1, b - 1))
+    centers = []
+    for same in (True, False):
+        need = 8 - 4 - (4 if same else 3)
+        for t in itertools.combinations(range(2), need):
+            centers.append(("I" if same else "J") + "".join(
+                "I" if k in t else "J" for k in range(2)))
+    result["centers"] = centers
+    result["cost"] = [16 - (5 - 2) - (2 - 1), 16 - (8 - 1 - math.comb(3, 2))]
+    return result
+
+
+def plucker_primary():
+    # The signed (2,2)-shuffle in the symmetric square, and the wedge quotient.
+    v = tuple(range(4))
+    poly = {}
+    for a in itertools.combinations(v, 2):
+        b = tuple(i for i in v if i not in a)
+        sign = (-1) ** sum(i > j for i in a for j in b)
+        ternary_add(poly, {tuple(sorted((a, b))): 1}, sign)
+    exterior = 0
+    for (a, b), val in poly.items():
+        exterior += val * (-1) ** sum(i > j for i in a for j in b)
+    return [len(poly), list(poly.values()), exterior % 3,
+            sum(1 for i in itertools.permutations(range(2))) ** 2 % 3]
+
+
+def plucker_other():
+    # Pair 0 with each possible partner. Count the two orders separately.
+    terms = [2 * (-1) ** (i - 1) % 3 for i in range(1, 4)]
+    return [len(terms), terms, math.comb(4, 2) % 3, pow(2, 2, 3)]
+
+
+def skew_primary():
+    # In the group basis compute the coordinate, inversion and coproduct defect.
+    def mul(a, b):
+        c = [0, 0, 0]
+        for i, j in itertools.product(range(3), repeat=2):
+            c[(i + j) % 3] += a[i] * b[j]
+        return [z % 3 for z in c]
+
+    x = [2 * (int(i == 1) - int(i == 2)) % 3 for i in range(3)]
+    defect = [(x[i] * int(i == j) - x[i] * int(j == 0)
+               - x[j] * int(i == 0)) % 3 for i, j in itertools.product(range(3), repeat=2)]
+    return [x, [x[-i] for i in range(3)], mul(x, x), mul(mul(x, x), x), defect]
+
+
+def skew_other():
+    # Work in u=g-1 with u^3=0, then convert in each factor.
+    def change(i, j):
+        return (-1) ** abs(i - j) * math.comb(i, j)
+
+    def convert(c):
+        return [sum(a * change(i, j) for i, a in enumerate(c)) % 3
+                for j in range(3)]
+    def multiply(c, d):
+        return [sum(c[j] * d[i - j] for j in range(i + 1)) % 3 for i in range(3)]
+
+    inv_u = (0, -1, 1)
+    x = (0, 1, 1)
+    minus = [a + b for a, b in zip(inv_u, multiply(inv_u, inv_u))]
+    # Delta(u)=u+v+uv. Subtract both pure axes.
+    summands = ((1, 0), (0, 1), (1, 1))
+    terms = list(summands) + [(a + c, b + d) for a, b in summands
+                               for c, d in summands]
+    defect = [sum(change(a, i) * change(b, j) for a, b in terms if a and b) % 3
+              for i in range(3) for j in range(3)]
+    sq = multiply(x, x)
+    return [convert(x), convert(minus), convert(sq), convert(multiply(sq, x)), defect]
+
+
+def projective(n):
+    for i in range(n):
+        for tail in itertools.product(range(3), repeat=n - i - 1):
+            yield (0,) * i + (1,) + tail
+
+
+def cover_primary():
+    # Test all projective bivectors by their four-coordinate Pfaffians.
+    out = {}
+    for n in (4, 5):
+        indices = list(itertools.combinations(range(n), 2))
+        quads = [(indices.index((i, j)), indices.index((k, l)),
+                  indices.index((i, k)), indices.index((j, l)),
+                  indices.index((i, l)), indices.index((j, k)))
+                 for i, j, k, l in itertools.combinations(range(n), 4)]
+        small = large = 0
+        for v in projective(len(indices)):
+            if any((v[a] * v[b] - v[c] * v[d] + v[e] * v[f]) % 3
+                   for a, b, c, d, e, f in quads):
+                large += 1
+            else:
+                small += 1
+        incidence = sum(small for g in projective(n - 2))
+        incidence += sum(large for g in projective(n - 4))
+        out[str(n)] = [sum(1 for g in projective(n)), small, large, incidence]
+    pencil = [0, 0]
+    for f in itertools.product(range(3), repeat=6):
+        hits = 0
+        for x, y in projective(2):
+            a, b = [sum(c * v for c, v in zip(f[t:t + 3], (x*x, x*y, y*y))) % 3
+                    for t in (0, 3)]
+            if (a * y - b * x) % 3:
+                break
+            hits += int(a != 0 or b != 0)
+        else:
+            pencil[0] += 1
+            pencil[1] += int(hits == 4)
+    out["pencil"] = pencil
+    bound = max(sum((a * x*x + b * y*y - c) % 3 == 0
+                    for x, y in itertools.product(range(3), repeat=2))
+                for a, b in itertools.product((1, 2), repeat=2) for c in range(3))
+    margins = []
+    outside = sum(g[0] != 0 for g in projective(5))
+    for k in range(4, 11):
+        rel = sum(1 for v in projective(k))
+        low = sum(1 for v in projective(k - 2))
+        small = (bound * 3 ** (k - 2) - 1) // 2
+        upper = small * sum(1 for g in projective(3)) + (rel - small)
+        margins.append(outside * low - upper)
+    out["margin"] = margins
+    return out
+
+
+def cover_other():
+    # Count planes by ordered bases and incidences by fixing the annihilator.
+    def count(n):
+        return sum(3 ** i for i in range(n))
+    out = {}
+    for n in (4, 5):
+        planes = (3 ** n - 1) * (3 ** n - 3) // ((9 - 1) * (9 - 3))
+        high = count(math.comb(n, 2)) - planes
+        out[str(n)] = [count(n), planes, high, count(n) * count(math.comb(n - 1, 2))]
+    # Identity y f - x g = 0 forces (f,g)=(x,y) times one linear form.
+    linear = list(itertools.product(range(3), repeat=2))
+    out["pencil"] = [len(linear), sum(all((a * x + b * y) % 3
+                         for x, y in linear if x or y) for a, b in linear)]
+    out["margin"] = [(12 * 3 ** (k - 2) - 68) // 2 for k in range(4, 11)]
+    return out
+
+
+def ternary_primary():
+    return {"cochain": complex_record(tensor_test(), column_rank),
+            "symplectic": ternary_contractions(contract_direct, column_rank),
+            "factorials": terms_primary(), "plucker": plucker_primary(),
+            "syzygy": syzygy_primary(), "ends": ends_primary(),
+            "bits": bit_record(bit_primary, column_rank), "skew": skew_primary(),
+            "cover": cover_primary(), "smith": smith_primary()}
+
+
+def ternary_independent():
+    return {"cochain": complex_record(multi_test(), row_rank),
+            "symplectic": ternary_contractions(contract_subsets, row_rank),
+            "factorials": terms_other(), "plucker": plucker_other(),
+            "syzygy": syzygy_other(), "ends": ends_other(),
+            "bits": bit_record(bit_other, row_rank), "skew": skew_other(),
+            "cover": cover_other(), "smith": smith_other()}
+
+
+def hilbert_terms(n, degree):
+    """Coefficient of the product of exterior and symmetric Hilbert series."""
+    ans = 0
+    for a in itertools.product(range(n + 1), repeat=5):
+        if sum(a) != n or sum(i * a[i] for i in range(5)) != degree:
+            continue
+        coeff = 1
+        for i, j in enumerate(a):
+            d = DEG.count(i)
+            coeff *= math.comb(d + j - 1, j) if i % 2 else math.comb(d, j)
+        ans += coeff
+    return ans
+
+
+def obligations():
+    """Independent identities for mutation targets. Each checked field occurs once."""
+    out = []
+
+    def put(label, path, answer):
+        out.append((label, path, answer))
+
+    for n in (4, 5):
+        for i in range(1, 5):
+            d = hilbert_terms(n, i)
+            if d:
+                put("exterior_length_" + str(n) + "_index_" + str(i),
+                    ("cochain", str(n), 0, i), d)
+    put("unit_monomial", ("cochain", "power"), 1)
+    put("left_factor_swap", ("cochain", "pair", 0), (-1) % 3)
+    put("right_factor_swap", ("cochain", "pair", 1), (-1) ** 2)
+    put("odd_cube_derivative", ("cochain", "cube"), 3 % 3)
+    # In the pair blocks of degree six the all-full block is singular for LK.
+    # Its complement has unit determinant. For n=5 deletion itself loses one.
+    for n, j in ((3, 4), (4, 5), (3, 6), (4, 6), (5, 6)):
+        name = str(2 * n) + "_" + str(j)
+        dim = math.comb(2 * n, j)
+        lost = int(j == 6)
+        put("contraction_" + name, ("symplectic", name, 1),
+            dim - lost * int(2 * n == 2 * j - 2))
+        put("wedge_after_contraction_" + name, ("symplectic", name, 2), dim - lost)
+        if j == 6:
+            put("pfaffian_repair_" + name, ("symplectic", name, 3), dim)
+    for n in (4, 5, 6):
+        put("alternator_" + str(n), ("factorials", n - 4),
+            math.prod(range(1, n + 1)))
+    for n in (5, 6):
+        put("trace_slot_" + str(n), ("factorials", n - 2),
+            (-1) ** n * (n - 3) * math.prod(range(1, n)))
+    put("shuffle_support", ("plucker", 0), math.comb(4, 2) // 2)
+    put("crossed_pair_sign", ("plucker", 1, 1), (-2) % 3)
+    put("shuffle_then_wedge", ("plucker", 2), math.comb(4, 2) % 3)
+    put("ordered_pair_coefficient", ("plucker", 3), math.factorial(2) ** 2 % 3)
+
+    def forms(i, n):
+        return math.comb(n + i - 1, i) if i >= 0 else 0
+
+    for s in range(1, 5):
+        # Koszul generators modulo the last relation.
+        put("koszul_degree_" + str(s), ("syzygy", "regular", s),
+            3 * forms(s - 1, 5) - forms(s - 2, 5))
+        # Module over z,w,t with summands 1, (x,y)/(z,w) vector relation, xy.
+        h = forms(s + 2, 3) + 2 * forms(s + 1, 3) - forms(s, 3) + forms(s, 1)
+        put("height_two_degree_" + str(s), ("syzygy", "height_two", s),
+            3 * forms(s, 5) - forms(s + 2, 5) + h)
+    for m in (8, 9):
+        for c in range(3):
+            key = "_".join(str(i) for i in (m, m, c))
+            # A block row operation leaves a J pivot and a c J^(m-1) pivot.
+            for i, arrow in enumerate(("M", "N")):
+                put("curved_" + arrow + "_" + key, ("bits", key, i), m - 1 + int(c != 0))
+    for i, arrow in enumerate(("M", "N")):
+        put("flat_" + arrow, ("bits", "9_3_0", i), 3 * ((3 - 1) + (3 - 2)))
+    for i, label in enumerate(("M_threshold", "N_threshold", "synchronous",
+                               "N_prefix_rank", "M_prefix_rank")):
+        put(label, ("ends", "8", 0, i), 2 + 2 if i < 2 else (0 if i == 2 else 2))
+    for i, label in enumerate(("two_middle_returns", "middle_syzygy")):
+        put(label, ("ends", "cost", i), 8 + 1 + 4 - 1)
+    for a in (6, 7, 8):
+        for d in range(1, 7):
+            key = str(a) + "_" + str(d)
+            put("Smith_extreme_" + key, ("smith", key, 1), int(a * d == 8 * d))
+    put("skew_coordinate", ("skew", 0, 1), pow(2, -1, 3))
+    put("skew_inversion", ("skew", 1, 1), -pow(2, -1, 3) % 3)
+    put("norm_constant", ("skew", 2, 0), -2 * pow(4, -1, 3) % 3)
+    put("cube_linear", ("skew", 3, 1), 0)
+    put("diagonal_defect", ("skew", 4, 4), pow(2, -1, 3))
+    for n in (4, 5):
+        tag = str(n)
+        put("projective_directions_" + tag, ("cover", tag, 0), (3 ** n - 1) // 2)
+        put("decomposable_planes_" + tag, ("cover", tag, 1),
+            (3 ** n - 1) * (3 ** (n - 1) - 1) // 16)
+        put("annihilation_incidence_" + tag, ("cover", tag, 3),
+            (3 ** n - 1) * (3 ** math.comb(n - 1, 2) - 1) // 4)
+    put("parallel_quadratic_maps", ("cover", "pencil", 0), 3 ** (6 - 4))
+    put("single_top_obstruction", ("cover", "pencil", 1), 0)
+    for k in range(4, 11):
+        put("incidence_gap_" + str(k), ("cover", "margin", k - 4),
+            2 * 3 ** (k - 1) - 34)
+    return out
+
+
+def follow(data, path):
+    v = data
+    for k in path[:-1]:
+        v = v[k]
+    return v
+
+
+def ternary_validate(data, tests):
+    for label, path, answer in tests:
+        require(follow(data, path)[path[-1]] == answer, label)
+    require(not data["ends"]["7"], "early thresholds at seven")
+    require(len(data["ends"]["8"]) == 1, "unique end cut")
+    centers = data["ends"]["centers"]
+    require(len(centers) == 1 + math.comb(2, 1), "central multiplicities")
+    for i, t in enumerate(centers):
+        require(t not in centers[:i] and t[1:].count("I") == int(t[0] == "J"),
+                "central parity")
+    for key in data["smith"]:
+        pre, post = data["smith"][key]
+        require(pre >= post, "Smith inclusion")
+    require(min(data["cover"]["margin"]) > 0, "incidence gap")
+    x, inv, norm, cube, diff = data["skew"]
+    require(all((i + j) % 3 == 0 for i, j in zip(x, inv)), "inversion")
+    require(min(norm) == max(norm) and not any(cube) and any(diff), "group ring")
+
+
+def ternary_certificate(compute):
+    data = compute()
+    tests = obligations()
+    names = []
+    paths = []
+    for name, path, answer in tests:
+        require(name not in names and path not in paths, "reused control")
+        names.append(name)
+        paths.append(path)
+        ternary_validate(data, tests)
+        box = follow(data, path)
+        key = path[-1]
+        original = box[key]
+        box[key] = original + 1
+        try:
+            ternary_validate(data, tests)
+        except ValueError as error:
+            require(type(error) is ValueError and error.args == (name,), "incorrect diagnostic for " + name)
+        else:
+            raise ValueError("missed mutation " + name)
+        finally:
+            box[key] = original
+        ternary_validate(data, tests)
+    require(len(names) >= 35, "too few controls")
+    return {"calculations": data, "controls": names}
+
+
+# Pfaffians, orders on curves and small-prime covering directions
+
+
+def parity(word):
+    count = 0
+    for i, left in enumerate(word):
+        for right in word[i + 1:]:
+            count += left > right
+    return (-1) ** count
+
+
+def slots_direct():
+    ans = {}
+    for n in (4, 5, 6):
+        total = 0
+        for word in itertools.permutations(range(n)):
+            # The external order has four Cech letters, then zero, one
+            # or two sections. Crossings at product nodes and cup flips.
+            c = [k for k in word if k < 4]
+            sections = [k for k in word if k >= 4]
+            cross = sum(sum(z < 4 for z in word[i + 1:])
+                        for i, k in enumerate(word) if k >= 4)
+            total += parity(word) * parity(c) * parity(sections) * (-1) ** cross
+        ans["alt" + str(n)] = total
+    for n in (5, 6, 7):
+        total = [0, 0]
+        for word in itertools.permutations(range(n)):
+            frame = n - 1
+            j = word.index(frame)
+            if j < 3:
+                continue
+            if n == 7 and sorted(word[5:]) != [4, 5]:
+                continue
+            target = word[3:5] if n == 7 else word[3:]
+            flat = []
+            for z in target:
+                if z == frame:
+                    flat.extend(word[:3])
+                else:
+                    flat.append(z)
+            column = int(n == 7 and word[5] == 5)
+            total[column] += parity(word) * parity(flat)
+        ans["trace" + str(n)] = total[0]
+        if n == 7:
+            ans["cross_receiver"] = total[1]
+    ans["shuffle42"] = sum(1 for w in itertools.combinations(range(6), 2))
+    ans["shuffle122"] = sum(1 for i in range(5)
+                            for w in itertools.combinations([j for j in range(5) if i != j], 2))
+    return ans
+
+
+def slots_blocks():
+    ans = {}
+    for n in range(4, 7):
+        ans["alt" + str(n)] = math.factorial(4) * math.comb(n, 4) * math.factorial(n - 4)
+    for n in (5, 6):
+        terms = 0
+        for before in range(n - 3):
+            after = n - 4 - before
+            terms += (-1) ** (after + 3 * before) * math.factorial(n - 1)
+        ans["trace" + str(n)] = terms
+    for sign, key in ((1, "trace7"), (-1, "cross_receiver")):
+        ans[key] = -sign * math.comb(4, 3) * math.factorial(3) * 2
+    ans["shuffle42"] = math.factorial(6) // (math.factorial(4) * 2)
+    ans["shuffle122"] = math.factorial(5) // 4
+    return ans
+
+
+def sparse_rank(rows, p):
+    pivots = {}
+    for row in rows:
+        a = {i: v % p for i, v in row.items() if v % p}
+        while a:
+            i = min(a)
+            if i not in pivots:
+                scale = pow(a[i], p - 2, p)
+                pivots[i] = {j: scale * x % p for j, x in a.items()}
+                break
+            c = a[i]
+            for j, x in pivots[i].items():
+                z = (a.get(j, 0) - c * x) % p
+                if z:
+                    a[j] = z
+                elif j in a:
+                    del a[j]
+    return len(pivots)
+
+
+def exact_det(block):
+    a = [row[:] for row in block]
+    previous = 1
+    for k in range(len(a) - 1):
+        pivot = a[k][k]
+        if not pivot:
+            return 0
+        for i in range(k + 1, len(a)):
+            for j in range(k + 1, len(a)):
+                num = a[i][j] * pivot - a[i][k] * a[k][j]
+                require(num % previous == 0, "nonintegral Bareiss step")
+                a[i][j] = num // previous
+        previous = pivot
+    return a[-1][-1]
+
+
+def direct_exterior(n, degree):
+    basis = list(itertools.combinations(range(2 * n), degree))
+    lower = list(itertools.combinations(range(2 * n), degree - 2))
+    rows = {w: {} for w in lower}
+    blocks = {}
+    for i, word in enumerate(basis):
+        singles = tuple(j for j in word if (j ^ 1) not in word)
+        blocks.setdefault(singles, []).append(i)
+        for pos, x in enumerate(word):
+            if x % 2 == 0 and x + 1 in word:
+                left = tuple(t for t in word if t != x and t != x + 1)
+                rows[left][i] = (-1) ** (pos + word.index(x + 1) - 1)
+    gram = [{} for w in basis]
+    for row in rows.values():
+        for i, x in row.items():
+            for j, y in row.items():
+                gram[i][j] = gram[i].get(j, 0) + x * y
+    determinant = 1
+    for ids in blocks.values():
+        determinant *= exact_det([[gram[i].get(j, 0) for j in ids] for i in ids])
+    return dict(size=len(basis), trace=sum(row.get(i, 0) for i, row in enumerate(gram)),
+                det=determinant, mod5=sparse_rank(rows.values(), 5),
+                mod7=sparse_rank(rows.values(), 7), mod2=sparse_rank(rows.values(), 2))
+
+
+def string_exterior(n, degree):
+    # Rational sl2 strings for the determinant. In characteristic two
+    # the subset boundary is the augmented simplex on the unused pairs.
+    dim = 0
+    tr = 0
+    det = 1
+    positive = 0
+    for s in range(degree // 2 + 1):
+        d = degree - 2 * s
+        if d + s > n:
+            continue
+        mult = math.comb(2 * n, d)
+        if d >= 2:
+            mult -= math.comb(2 * n, d - 2)
+        ev = s * (n - d - s + 1)
+        dim += mult
+        tr += mult * ev
+        det *= ev ** mult
+        if ev:
+            positive += mult
+            require(math.gcd(ev, 35) == 1, "bad nonzero string weight")
+    # The nonzero part of the Gram polynomial gives a minor bound,
+    # matching the source or target dimension.
+    require(positive == min(dim, math.comb(2 * n, degree - 2)), "unexpected middle rank")
+    rank2 = 0
+    for s in range(1, degree // 2 + 1):
+        singles = degree - 2 * s
+        if singles + s <= n:
+            rank2 += math.comb(n, singles) * 2 ** singles * math.comb(n - singles - 1, s - 1)
+    return dict(size=dim, trace=tr, det=det, mod5=positive, mod7=positive, mod2=rank2)
+
+
+def direct_wedge():
+    # Coordinates of multiplication by a ten-dimensional symplectic form
+    # on a space with five-dimensional radical.
+    ans = {}
+    for degree in range(3):
+        rows = {}
+        for col, w in enumerate(itertools.combinations(range(15), degree)):
+            for i in range(0, 10, 2):
+                if i in w or i + 1 in w:
+                    continue
+                key = tuple(sorted(w + (i, i + 1)))
+                rows.setdefault(key, {})[col] = parity(w + (i, i + 1))
+        ans["wedge" + str(degree)] = [sparse_rank(rows.values(), p) for p in (5, 7)]
+    # Linear reconstruction of X from (i_x X) wedge i_x q(A).
+    # Equations for the diagonal and cross coefficients in x.
+    pairs = list(itertools.combinations(range(15), 2))
+    forms = [pair + other for pair, other in itertools.combinations(
+        [(i, i + 1) for i in range(0, 10, 2)], 2)]
+    eq = {}
+    for col, pair in enumerate(pairs):
+        for a in pair:
+            l = pair[1 - pair.index(a)]
+            for word in forms:
+                for b in word:
+                    tail = tuple(i for i in word if i != b)
+                    if l in tail:
+                        continue
+                    idx = (min(a, b), max(a, b), tuple(sorted((l,) + tail)))
+                    row = eq.setdefault(idx, {})
+                    row[col] = row.get(col, 0) + parity((l,) + tail) * (-1) ** (pair.index(a) + word.index(b))
+    ans["recovery"] = [sparse_rank(eq.values(), p) for p in (5, 7)]
+    # Compare the two successive contractions with the Pfaffian signs
+    # on all coordinate choices of the symplectic ten-space.
+    g = [[int((i ^ 1) == j) * (-1) ** i for j in range(10)] for i in range(10)]
+    pf = {}
+    for indices in itertools.combinations(range(10), 4):
+        a, b, u, v = indices
+        dual = sum(g[a][i] * g[b][i + 1] - g[a][i + 1] * g[b][i] for i in range(0, 10, 2))
+        pf[indices] = dual * g[u][v] - g[a][u] * g[b][v] + g[a][v] * g[b][u]
+    ans["pf_support"] = [list(w) for w, c in pf.items() if c]
+    ans["pf_sum"] = sum(pf.values())
+    return ans
+
+
+def independent_wedge():
+    ans = {}
+    # Separate the radical degree. The five pair columns give the
+    # unsigned vertex-edge incidence of K5, a nonbipartite graph.
+    for d in range(3):
+        r = 0
+        for outside in range(d + 1):
+            k = d - outside
+            single = math.comb(5, k) * 2 ** k
+            whole = 5 if k == 2 else 0
+            r += math.comb(5, outside) * (single + whole)
+        ans["wedge" + str(d)] = [r for p in (5, 7)]
+    # The diagonal tests kill all entries except matched pairs
+    # and radical pairs. Cross tests kill radical pairs and identify
+    # all matched coefficients along a spanning tree.
+    mixed = 10 * 5
+    off = 4 * math.comb(5, 2)
+    rad = math.comb(5, 2)
+    links = sum(1 for i in range(1, 5))
+    ans["recovery"] = [mixed + off + rad + links for p in (5, 7)]
+    squares = {}
+    for i in range(5):
+        for j in range(5):
+            if i == j:
+                continue
+            a, b = min(i, j), max(i, j)
+            key = (2 * a, 2 * a + 1, 2 * b, 2 * b + 1)
+            squares[key] = squares.get(key, 0) + 1
+    ans["pf_support"] = [list(w) for w in sorted(squares)]
+    ans["pf_sum"] = sum(squares.values()) // 2
+    return ans
+
+
+def orders_direct():
+    results = []
+    for r in range(1, 11):
+        hits = []
+        sums = {}
+        for q in itertools.combinations_with_replacement(range(1, r + 1), 5):
+            if q[0] + q[1] >= r:
+                total = 2 * sum(q)
+                sums[total] = sums.get(total, 0) + 1
+                if total <= 5 * r:
+                    hits.append(list(q))
+        solutions = sum(sums.get(sum(p), 0) for p in
+                        itertools.combinations_with_replacement(range(1, r + 1), 5))
+        results.append([r, sum(sums.values()), min(sums), hits, solutions])
+    return results
+
+
+def orders_independent():
+    # Fix d2 and count the unordered tail by stars and bars.
+    results = []
+    for r in range(1, 11):
+        count = 0
+        bottom = 10 * r
+        for second in range(1, r + 1):
+            first = max(1, r - second)
+            if first <= second:
+                count += (second - first + 1) * math.comb(r - second + 3, 3)
+                bottom = min(bottom, 2 * (first + 4 * second))
+        roots = [[d] * 5 for d in range(1, r + 1) if 2 * d == r]
+        results.append([r, count, bottom, roots, len(roots)])
+    return results
+
+
+def cover_direct(p):
+    cases = []
+    for a2 in range(7):
+        for a3 in range(5):
+            a = [1, 4, a2, a3, 0]
+            miss = [(4 - j) * a[j] - (j + 1) * a[j + 1] for j in range(4)]
+            if min(miss) < 0:
+                continue
+            v = [a[j] + (p - 1) * ((miss[j] + 3) // 4) for j in range(4)] + [0] * 5
+            for d in range(4, 9):
+                w = [max(v[j], v[d - j]) for j in range(d + 1)]
+                b = max(sum(w[0::2]), sum(w[1::2]))
+                if b <= 15:
+                    cases.append([a2, a3, d, b, min(15 - 4 - int(d == 5), 7 if d == 4 else 15) - a3])
+    return cases
+
+
+def cover_independent(p):
+    # Construct dual pairs of degrees with a budget for each parity.
+    out = []
+    for d in range(8, 3, -1):
+        for a in range(7):
+            for b in range(2 * a // 3 + 1):
+                ranks = [0]
+                for gap in (12 - 2 * a, 2 * a - 3 * b, b):
+                    step = 0
+                    while 4 * step < gap:
+                        step += 1
+                    ranks.append(step)
+                need = [1, 4, a, b] + [0] * (d - 3)
+                for j, v in enumerate(ranks):
+                    need[j] += (p - 1) * v
+                left = [15, 15]
+                for j in range(d // 2 + 1):
+                    other = d - j
+                    cost = max(need[j], need[other])
+                    left[j % 2] -= cost
+                    if other != j:
+                        left[other % 2] -= cost
+                if min(left) < 0:
+                    continue
+                cap = max(h for h in range(16) if h + (h if d - 3 == 1 else 4) +
+                          int(d % 2 == 1 and d != 3) <= 15)
+                out.append([a, b, d, 15 - min(left), cap - b])
+    return sorted(out)
+
+
+def interpolation_direct(p):
+    exps = [w for w in itertools.product(range(p), repeat=4) if sum(w) == p - 1]
+    coefficients = []
+    for w in exps:
+        coefficients.append(math.factorial(p - 1) // math.prod(math.factorial(i) for i in w))
+    rows = []
+    for x in itertools.product(range(p), repeat=3):
+        rows.append({i: c * pow(x[0], a, p) * pow(x[1], b, p) * pow(x[2], d, p) % p
+                     for i, ((a, b, d, unused), c) in enumerate(zip(exps, coefficients))})
+    return [sparse_rank(rows, p), sum(coefficients), min(c % p for c in coefficients)]
+
+
+def interpolation_independent(p):
+    # Tensor Newton interpolation on the total-degree simplex.
+    table = {(): 1}
+    for _ in range(p - 1):
+        new = {}
+        for word, mult in table.items():
+            for j in range(4):
+                nxt = tuple(sorted(word + (j,)))
+                new[nxt] = new.get(nxt, 0) + mult
+        table = new
+    rank = 0
+    for u in range(p):
+        for v in range(p - u):
+            for w in range(p - u - v):
+                diag = math.prod(math.prod(range(1, x + 1)) for x in (u, v, w))
+                rank += int(diag % p != 0)
+    return [rank, sum(table.values()), min(c % p for c in table.values())]
+
+
+def layers_direct(p):
+    # First growth obstruction and all binary quadratic relations.
+    costs = [sum(w) for w in itertools.product(range(1, 4), repeat=p - 1)
+             if min(w[1:]) >= 2]
+    ranks = {}
+    for q in itertools.product(range(p), repeat=3):
+        if not any(q):
+            continue
+        rows = [{j + k: x for j, x in enumerate(q)} for k in range(3)]
+        rk = sparse_rank(rows, p)
+        ranks[str(rk)] = ranks.get(str(rk), 0) + 1
+    return [min(costs), ranks]
+
+
+def layers_independent(p):
+    # Group quadratic forms by their first nonzero coefficient.
+    counts = {}
+    for i in range(3):
+        pivots = [i + j for j in range(3)]
+        rk = len(dict.fromkeys(pivots))
+        counts[str(rk)] = counts.get(str(rk), 0) + (p - 1) * p ** (2 - i)
+    return [2 * (p - 1) - 1, counts]
+
+
+def low_cover_direct(p):
+    # Two distinguished degrees. Enumerate three positive strings in
+    # each. Merging excess strings can only enlarge the maximal length.
+    m = p + 4
+    longest = 0
+    for total in range(6, m + 1):
+        for cuts in itertools.combinations(range(1, total), 5):
+            points = (0,) + cuts + (total,)
+            parts = [b - a for a, b in zip(points, points[1:])]
+            longest = max(longest, m - total + max(parts[:3]) + max(parts[3:]))
+    # Compare the formal polynomial with its two pure terms. In degree
+    # 2p-1, multiply all monomials of degree p-1 by the two pure powers.
+    coeff = [0] * (p + 1)
+    for w in itertools.product(range(2), repeat=p):
+        coeff[sum(w)] += 1
+    cols = [{i + j: 1} for i in range(p) for j in (0, p)]
+    dim = sparse_rank(cols, p)
+    # Free pair of length-p strings. Compute the image and the two
+    # kernels in the proof of the equality case.
+    def shift(k):
+        return sparse_rank([{i - k: 1} for i in range(2 * p) if i % p >= k], p)
+    return [longest, [x % p for x in coeff], dim,
+            [2 * p - shift(1), shift(p - 1), 2 * p - shift(p - 1), shift(1)]]
+
+
+def low_cover_independent(p):
+    # Two other strings compete for each of two longest contributions.
+    weights = [math.comb(3, i) for i in (1, 2)]
+    longest = p + 4 - sum(x - 1 for x in weights)
+    # Pascal recursion, and disjoint exponent intervals in a binary form.
+    poly = [1]
+    for _ in range(p):
+        poly = [(x + y) % p for x, y in zip(poly + [0], [0] + poly)]
+    intervals = ((0, p - 1), (p, 2 * p - 1))
+    dim = sum(b - a + 1 for a, b in intervals)
+    strings = [p, p]
+    sizes = []
+    for power in (1, p - 1):
+        sizes.append(sum(min(power, n) for n in strings))
+        sizes.append(sum(max(n - (p - power), 0) for n in strings))
+    return [longest, poly, dim, sizes]
+
+
+def shapes_direct(p):
+    n = p + 4
+    def parts(rem, cap):
+        if not rem:
+            yield []
+        for j in range(min(rem, cap), 0, -1):
+            for rest in parts(rem - j, j):
+                yield [j] + rest
+    return sorted(w for w in parts(n, n) if p < w[0] < n - 1)
+
+
+def shapes_independent(p):
+    out = []
+    for spare in range(2, 4):
+        for mask in range(1 << (spare - 1)):
+            ends = [0] + [j for j in range(1, spare) if mask & (1 << (j - 1))] + [spare]
+            parts = [ends[i + 1] - ends[i] for i in range(len(ends) - 1)]
+            if parts == sorted(parts, reverse=True):
+                out.append([p + 4 - spare] + parts)
+    return sorted(out)
+
+
+def saving_direct(p):
+    # m=p+4. Counts include the overcount from allowing every h0
+    # before imposing any additional triangular conditions.
+    m = p + 4
+    rows = []
+    for i in range(p + 1):
+        j = p - i
+        if i < p:
+            rows.append(["regular", i, 0, len(range(p)) + 1 - 1, 1])
+        if i and j:
+            rows.append(["zero", i, 0, len(range(1, p + 2)) - 1, 1])
+        if i % 2:
+            continue
+        g = min(j, p - 1)
+        saved = sum(1 for u in range(1, p + 1) if max(0, u - i) <= g)
+        line = int(saved == p)
+        rows.append(["pure", i, 0, saved - line, g + int(i > 0)])
+        for h in range(2, j + 1):
+            k = m + 1 - h
+            if i == 0 and k - 1 > h - 1:
+                continue
+            saved = sum(1 for u in range(1, k + 1) if u < p)
+            zeros = sum(1 for u in range(1, h)) + int(i >= 2)
+            rows.append(["mixed", i, h, saved, zeros])
+    return sorted(rows)
+
+
+def saving_independent(p):
+    rows = []
+    for j in range(1, p + 1):
+        i = p - j
+        rows.append(["regular", i, 0, p, 1])
+        if j < p:
+            rows.append(["zero", i, 0, p, 1])
+        if j % 2:
+            zeros = j + 1 if j < p else p - 1
+            rows.append(["pure", i, 0, p - 1, zeros])
+            start = 2 if j < p else (p + 5) // 2
+            for h in range(start, j + 1):
+                missed = max(0, 6 - h)
+                rows.append(["mixed", i, h, p + 5 - h - missed, h - int(i == 0)])
+    return sorted(rows)
+
+
+def cut_direct(p):
+    rows = []
+    for m in range(max(12, p + 4), 16):
+        for a in range(m + 1):
+            b = m - a
+            if a < 5:
+                continue
+            for name, allowed in (("odd", b >= 8 and b % 2 == 0), ("even", b == a)):
+                if allowed:
+                    for t in range(4, a):
+                        cap = m - t - 1
+                        triples = sum(1 for x in itertools.product(range(cap + 1), repeat=3)
+                                      if sum(x) == p - 1)
+                        rows.append([m, name, a, b, t, cap, triples])
+    return sorted(rows)
+
+
+def cut_independent(p):
+    rows = []
+    for name in ("even", "odd"):
+        for b in range(5, 16):
+            candidates = [b] if name == "even" else range(5, 16 - b)
+            if name == "odd" and (b < 8 or b % 2):
+                continue
+            for a in candidates:
+                if a + b < 12 or not p + 4 <= a + b < 16:
+                    continue
+                for cap in range(b, a + b - 4):
+                    num = 0
+                    for j in range(4):
+                        rem = p - 1 - j * (cap + 1)
+                        if rem >= 0:
+                            num += (-1) ** j * math.comb(3, j) * math.comb(rem + 2, 2)
+                    rows.append([a + b, name, a, b, a + b - 1 - cap, cap, num])
+    return sorted(rows)
+
+
+def divisor_direct(p):
+    boxes = []
+    for w in itertools.product(range(p), repeat=3):
+        if sum(w) < p - 1:
+            continue
+        mask = 0
+        for a, b, c in itertools.product(*(range(n + 1) for n in w)):
+            mask |= 1 << (a * p * p + b * p + c)
+        if bin(mask).count("1") <= 12:
+            boxes.append(mask)
+    mins = []
+    counts = []
+    for size in range(1, 4):
+        best = 13
+        count = 0
+        for group in itertools.combinations(boxes, size):
+            if any((x & y) in (x, y) for x, y in itertools.combinations(group, 2)):
+                continue
+            count += 1
+            union = 0
+            for x in group:
+                union |= x
+            best = min(best, bin(union).count("1"))
+        mins.append(best)
+        counts.append(count)
+    return [mins, counts]
+
+
+def divisor_independent(p):
+    # Generate in increasing weight and use inclusion-exclusion.
+    def volume(v):
+        return math.prod(n + 1 for n in v)
+
+    points = []
+    for weight in range(p - 1, 3 * p - 2):
+        for a in range(max(0, weight - 2 * (p - 1)), min(p, weight + 1)):
+            for b in range(max(0, weight - a - p + 1), min(p, weight - a + 1)):
+                point = (a, b, weight - a - b)
+                if volume(point) <= 12:
+                    points.append(point)
+    best = [13] * 3
+    count = [0] * 3
+
+    def visit(selected, start):
+        for j in range(start, len(points)):
+            w = points[j]
+            if any(all(x <= y for x, y in zip(old, w)) for old in selected):
+                continue
+            cost = volume(w)
+            for size in range(1, len(selected) + 1):
+                for tail in itertools.combinations(selected, size):
+                    cost += (-1) ** size * volume([min(col) for col in zip(w, *tail)])
+            i = len(selected)
+            count[i] += 1
+            total = cost
+            for size in range(1, i + 1):
+                for tail in itertools.combinations(selected, size):
+                    total -= (-1) ** size * volume([min(col) for col in zip(*tail)])
+            best[i] = min(best[i], total)
+            if i < 2:
+                visit(selected + [w], j + 1)
+    visit([], 0)
+    return [best, count]
+
+
+def quintic_direct():
+    # Evaluation of homogeneous quintics on the three-dimensional
+    # direction space, and of the pure-fourth-times-linear subsystem.
+    words = [w for w in itertools.product(range(6), repeat=3) if sum(w) == 5]
+    def test(basis):
+        rows = []
+        for a, b, c in itertools.product(range(5), repeat=3):
+            rows.append({i: a ** u * b ** v * c ** w
+                         for i, (u, v, w) in enumerate(basis)})
+        return sparse_rank(rows, 5)
+    return [test(words), test([w for w in words if max(w) >= 4])]
+
+
+def quintic_independent():
+    reduced = {}
+    for word in itertools.combinations_with_replacement(range(3), 5):
+        exp = tuple(word.count(j) for j in range(3))
+        key = tuple(e - 4 if e >= 5 else e for e in exp)
+        reduced[key] = max(exp) >= 4
+    return [len(reduced), sum(reduced.values())]
+
+
+def boundary_direct(p):
+    # K on degree five in dimension eight. Compute its index by a
+    # second determinant, directly on the map, up to permutation sign.
+    lower = list(itertools.combinations(range(8), 3))
+    upper = list(itertools.combinations(range(8), 5))
+    a = []
+    for v in lower:
+        row = []
+        for w in upper:
+            diff = [x for x in w if x not in v]
+            row.append(int(len(diff) == 2 and (diff[0] ^ 1) == diff[1]))
+        a.append(row)
+    index = 1
+    for k in range(len(a)):
+        pivot = next(i for i in range(k, len(a)) if a[i][k])
+        a[pivot], a[k] = a[k], a[pivot]
+        for i in range(k + 1, len(a)):
+            for j in range(k + 1, len(a)):
+                new = a[i][j] * a[k][k] - a[i][k] * a[k][j]
+                require(new % index == 0, "contraction pivot")
+                a[i][j] = new // index
+        index = a[k][k]
+    # A regular shift without the return and with the return.
+    ranks = []
+    for include in (False, True):
+        rows = []
+        for i in range(p):
+            rows.append({p + i + 1: 1} if i + 1 < p else {})
+        for i in range(p):
+            rows.append({p - 1: -1} if i == 0 and include else {})
+        ranks.append(sparse_rank(rows, p))
+    # Direct skew-adjoint test on the nonscalar Jordan example
+    # in the boundary example and exact coefficient of the tied Pascal term.
+    size = 8
+    defects = []
+    for i in range(size):
+        for j in range(size):
+            total = 0
+            if i and i - 1 + j == size - 1:
+                total += (-1) ** (i - 1)
+            if j and i + j - 1 == size - 1:
+                total += (-1) ** i
+            defects.append(total % p)
+    pascal = 0
+    for bits in itertools.product((0, 1), repeat=p - 1):
+        pascal += int(2 * sum(bits) == p - 1)
+    return [abs(index), ranks, sum(defects), pascal, pascal % p]
+
+
+def boundary_independent(p):
+    # Only the eight one-singleton submatrices have index two.
+    block_index = abs(sum(parity(s) for s in itertools.permutations(range(3))
+                          if all(s[i] != i for i in range(3))))
+    index = block_index ** (math.comb(4, 1) * 2)
+    ranks = [len(range(1, p)), len(range(1, p)) + 1]
+    defect = sum(((-1) ** j + (-1) ** (j + 1)) % p for j in range(7))
+    k = (p - 1) // 2
+    pascal = math.factorial(p - 1) // math.factorial(k) ** 2
+    return [index, ranks, defect, pascal, (-1) ** k % p]
+
+
+def small_run_route(independent):
+    if independent:
+        slots, exterior, wedge, orders = slots_blocks, string_exterior, independent_wedge, orders_independent
+        cover, interp, layers = cover_independent, interpolation_independent, layers_independent
+        shapes, savings, cuts = shapes_independent, saving_independent, cut_independent
+    else:
+        slots, exterior, wedge, orders = slots_direct, direct_exterior, direct_wedge, orders_direct
+        cover, interp, layers = cover_direct, interpolation_direct, layers_direct
+        shapes, savings, cuts = shapes_direct, saving_direct, cut_direct
+    boundary = boundary_independent if independent else boundary_direct
+    low_cover = low_cover_independent if independent else low_cover_direct
+    divisor = divisor_independent if independent else divisor_direct
+    quintic = quintic_independent if independent else quintic_direct
+    data = dict(quintic=quintic(), slots=slots(), exterior={}, wedge=wedge(), valuations=orders(), finite={})
+    for n in range(3, 6):
+        for d in range(5, 7):
+            data["exterior"][str(2 * n) + "-" + str(d)] = exterior(n, d)
+    for p in (5, 7):
+        data["finite"][str(p)] = dict(boundary=boundary(p), divisors=divisor(p), cover=cover(p), interpolation=interp(p),
+                                      low_cover=low_cover(p),
+                                      layers=layers(p), curved=shapes(p),
+                                      savings=savings(p), cuts=cuts(p),
+                                      scalars={k: v % p for k, v in data["slots"].items()})
+    return data
+
+
+def small_negative_controls(record):
+    passed = []
+    before = canonical(record)
+
+    def probe(name, row, key, bad, test):
+        require(name not in passed, "duplicate diagnostic")
+        old = row[key]
+        require(old != bad, "mutation had no effect")
+
+        def accept():
+            if not test(row[key]):
+                raise ValueError(name)
+
+        accept()
+        row[key] = bad
+        try:
+            accept()
+        except ValueError as err:
+            require(type(err) is ValueError and err.args == (name,), "unexpected diagnostic")
+        else:
+            raise ValueError("undetected mutation " + name)
+        finally:
+            row[key] = old
+        accept()
+        passed.append(name)
+
+    s = record["slots"]
+    probe("four_cup_no_normalization", s, "alt4", 1,
+          lambda v: v * 5 == s["alt5"])
+    probe("section_five_positions", s, "alt5", s["alt4"],
+          lambda v: v * 6 == s["alt6"])
+    probe("sixth_section_sign", s, "alt6", -s["alt6"],
+          lambda v: v == 2 * s["trace6"])
+    probe("pair_frame_erasure", s, "trace5", -s["trace5"],
+          lambda v: v == -2 * s["alt4"])
+    probe("triple_frame_count", s, "trace6", 2 * s["alt5"],
+          lambda v: v == 3 * s["alt5"])
+    probe("two_scalar_receivers", s, "trace7", s["trace7"] * 2,
+          lambda v: v == s["trace5"])
+    probe("receiver_transposition", s, "cross_receiver", s["trace7"],
+          lambda v: v + s["trace7"] == 0)
+    probe("unshuffle_four_two", s, "shuffle42", s["alt6"],
+          lambda v: v * s["alt4"] * 2 == s["alt6"])
+    probe("ordered_pair_blocks", s, "shuffle122", s["shuffle42"],
+          lambda v: v * 4 == s["alt5"])
+
+    ext = record["exterior"]
+    for key in sorted(ext):
+        n2, d = [int(t) for t in key.split("-")]
+        r = ext[key]
+        tag = "exterior_" + key + "_"
+        probe(tag + "full_pair_count", r, "trace", r["trace"] - 1,
+              lambda v: v == (n2 // 2) * math.comb(n2 - 2, d - 2))
+        probe(tag + "source_size", r, "size", math.comb(n2, d - 1),
+              lambda v: v == math.comb(n2, d))
+        for p in (5, 7):
+            k = "mod" + str(p)
+            probe(tag + "contraction_rank_" + str(p), r, k, r[k] - 1,
+                  lambda v: v == min(r["size"], math.comb(n2, d - 2)))
+    probe("eight_square_smith_units", ext["8-5"], "mod2", ext["8-5"]["size"],
+          lambda v: 2 ** (2 * (ext["8-5"]["size"] - v)) == ext["8-5"]["det"])
+    probe("eight_square_gram_index", ext["8-5"], "det", 2 ** 8,
+          lambda v: v == 4 ** (2 * 4))
+    probe("primitive_fifth_kernel", ext["10-5"], "det", 1,
+          lambda v: v == 0 and ext["10-5"]["size"] > ext["10-5"]["mod5"])
+    probe("six_volume_contraction", ext["6-6"], "det", 1,
+          lambda v: v == ext["6-6"]["trace"])
+    probe("eight_sixth_gram_index", ext["8-6"], "det", ext["8-6"]["det"] * 5,
+          lambda v: v == 3 * 2 ** ext["8-6"]["size"])
+    probe("ten_sixth_gram_index", ext["10-6"], "det", ext["10-6"]["det"] // 9,
+          lambda v: v == 9 * 4 ** (math.comb(10, 2) - 1))
+    w = record["wedge"]
+    for ix, p in enumerate((5, 7)):
+        for d in range(3):
+            row = w["wedge" + str(d)]
+            probe("radical_injection_" + str(p) + "_" + str(d), row, ix,
+                  row[ix] - 1, lambda v: v == math.comb(15, d))
+        probe("pencil_unique_line_" + str(p), w["recovery"], ix, w["wedge2"][ix],
+              lambda v: v + 1 == w["wedge2"][ix])
+    probe("pfaffian_half_square", w, "pf_sum", w["pf_sum"] * 2,
+          lambda v: v == len(w["pf_support"]))
+    probe("pfaffian_pair_support", w, "pf_support", w["pf_support"][1:],
+          lambda v: len(v) == math.comb(5, 2) and all(
+              all((j ^ 1) in word for j in word) for word in v))
+    for row in record["valuations"]:
+        r = row[0]
+        if r % 2:
+            probe("no_odd_order_equality_" + str(r), row, 2, 5 * r,
+                  lambda v: v > 5 * r and v % 2 == 0)
+        else:
+            probe("balanced_paired_orders_" + str(r), row, 3, [[r] * 5],
+                  lambda v: len(v) == row[4] == 1 and
+                  all(2 * x == r for x in v[0]))
+
+    probe("quintic_interpolation", record["quintic"], 0, math.comb(7, 2) - 3,
+          lambda v: v == math.comb(7, 2))
+    probe("diagonal_quintic", record["quintic"], 1, 3, lambda v: v == 3 * 3)
+    for p in (5, 7):
+        f = record["finite"][str(p)]
+        tag = "p" + str(p) + "_"
+        bound = f["boundary"]
+        probe(tag + "fifth_index_square", bound, 0, bound[0] * 2,
+              lambda v: v ** 2 == ext["8-5"]["det"])
+        probe(tag + "return_rank_gain", bound[1], 1, bound[1][0],
+              lambda v: v == p and v == bound[1][0] + 1)
+        probe(tag + "skew_antidiagonal", bound, 2, 2,
+              lambda v: v % p == 0)
+        probe(tag + "pascal_collision", bound, 4, 0,
+              lambda v: v != 0 and bound[3] % p == v)
+        lower = f["divisors"][0]
+        probe(tag + "full_power_box", lower, 0, p - 1, lambda v: v == p)
+        probe(tag + "two_socle_cost", lower, 1, p, lambda v: v >= 2 * p - 1)
+        probe(tag + "three_socle_cost", lower, 2, 2 * p - 1 - 1,
+              lambda v: v >= min(13, 3 * p - 3))
+        probe(tag + "direction_span", f["interpolation"], 0, f["interpolation"][0] - 1,
+              lambda v: v == math.comb(p + 2, 3))
+        probe(tag + "multinomial_mass", f["interpolation"], 1, 4 ** p,
+              lambda v: v == 4 ** (p - 1))
+        probe(tag + "polarization_unit", f["interpolation"], 2, 0,
+              lambda v: 0 < v < p)
+        probe(tag + "fixed_quotient_cost", f["layers"], 0, p - 1,
+              lambda v: v == 1 + 2 * (p - 2))
+        probe(tag + "binary_relation_injectivity", f["layers"], 1,
+              {"2": 1, "3": p ** 3 - 2},
+              lambda v: v.get("3", 0) == p ** 3 - 1 and len(v) == 1)
+        probe(tag + "complementary_triple_rank", f["cover"][0], 1, 2,
+              lambda v: v >= 3)
+        probe(tag + "norm_block_budget", f["cover"][0], 4, 2 * (p - 1),
+              lambda v: v < 2 * (p - 1))
+        low = f["low_cover"]
+        probe(tag + "two_distinct_fixed_degrees", low, 0, p + 1,
+              lambda v: v <= p)
+        probe(tag + "mixed_transgression", low, 1, [1] * (p + 1),
+              lambda v: v[0] == v[-1] == 1 and not any(v[1:-1]))
+        probe(tag + "binary_frobenius_syzygy", low, 2, p + 1,
+              lambda v: v == 2 * math.comb(p, 1))
+        probe(tag + "full_strings_saturation", low, 3, low[3][::-1],
+              lambda v: v[0] == v[1] == 2 and v[2] == v[3] == 2 * (p - 1))
+        probe(tag + "nonregular_partition_mass", f["curved"][0], 0, p,
+              lambda v: v > p and v + sum(f["curved"][0][1:]) == p + 4)
+        for branch in ("regular", "zero", "pure", "mixed"):
+            row = min((w for w in f["savings"] if w[0] == branch), key=lambda w: w[3] + w[4])
+            probe(tag + branch + "_saving_with_rows", row, 3, p - row[4],
+                  lambda v: v + row[4] > p)
+        for parity_name in ("odd", "even"):
+            row = next(x for x in f["cuts"] if x[1] == parity_name)
+            probe(tag + parity_name + "_ordered_path", row, 5, row[0] - row[4],
+                  lambda v: v + row[4] + 1 == row[0])
+            probe(tag + parity_name + "_pascal_margin", row, 6, 0,
+                  lambda v: v == math.comb(p + 1, 2) and row[5] >= p - 1)
+        for name in ("trace5", "trace6", "trace7", "alt6", "shuffle42"):
+            probe(tag + name + "_residue", f["scalars"], name,
+                  (f["scalars"][name] + 1) % p,
+                  lambda v: 0 <= v < p and (s[name] - v) % p == 0)
+    require(len(passed) >= 35, "too few perturbations")
+    require(canonical(record) == before, "control restoration failed")
+    return sorted(passed)
+
+
+def small_certificate(independent):
+    record = small_run_route(independent)
+    record["controls"] = small_negative_controls(record)
+    return record
+
+
+# Local lifts, two-copy identities and paired descent
+
+
+paired_PRIMES = (11, 13)
+FLAGS = ((12, 6, 4), (12, 6, 5), (13, 5, 4), (14, 6, 4),
+         (14, 6, 5), (14, 7, 4), (14, 7, 5), (14, 7, 6),
+         (15, 5, 4), (15, 7, 4), (15, 7, 5), (15, 7, 6))
+LOSSES = ((11, 12, 6, 4), (13, 12, 6, 4), (11, 13, 5, 4),
+          (13, 13, 5, 4), (13, 14, 6, 5), (13, 14, 7, 5),
+          (13, 15, 7, 5))
+WEDGES = ((5, 4), (6, 5), (7, 6), (7, 5), (8, 6), (9, 4))
+BINS = ((6, 3), (8, 4), (9, 4), (9, 5), (10, 4), (10, 5),
+        (10, 6), (11, 5), (11, 6), (12, 6), (13, 6), (14, 6))
+
+
+def label(row):
+    return "_".join(str(i) for i in row)
+
+
+# Route A.  Bounds from the omitted-position formula and exponential degrees.
+def run_bound(m, a, t, d, start):
+    first = (a, m-a)[start]
+    value = m-1-(d+1)*t + (d//2)*m + (d % 2)*first
+    return min(2*m-1, value)
+
+
+def leg_bound(m, a, t, excess):
+    val = max(run_bound(m, a, t, excess, j) for j in (0, 1))
+    if excess >= 2:
+        j = excess-2
+        raw = m-1+(m-4)*(j//2)+(max(a, m-a)-2)*(j % 2)
+        val = max(val, raw)
+    return min(2*m-1, val)
+
+
+def flags_primary():
+    out = {}
+    for m, a, t in FLAGS:
+        cap = [run_bound(m, a, t, d, j) for d, j in
+               ((0, 0), (1, 0), (1, 1), (2, 0))]
+        legs = [leg_bound(m, a, t, j) for j in range(9)]
+        total = [max(legs[j]+legs[d-j] for j in range(d+1))
+                 for d in range(9)]
+        out[label((m, a, t))] = [cap, legs, total]
+    return out
+
+
+def loss_primary():
+    table = {}
+    for p, m, a, t in LOSSES:
+        rows = []
+        for n in range(1, 1+(4*m-4)//(p-2)):
+            for j in range(1, n+1):
+                size = 1+(p-2)*n+j
+                if size > 4*m-2:
+                    continue
+                for letter in (0, 1):
+                    e = 2*(n-j)+letter-1
+                    if e < 0:
+                        continue
+                    best = max(leg_bound(m, a, t, i)+leg_bound(m, a, t, e-i)
+                               for i in range(e+1))
+                    rows.append([n, j, letter, size, e, best])
+        table[label((p, m, a, t))] = rows
+    return table
+
+
+# Route B.  Concatenate intervals and allow arbitrary placement of spare
+# excess.  A broken interval reverts to unrestricted imbalance estimates.
+def scan_runs(m, a, t, switches, start, broken):
+    budget = m-1
+    if not broken:
+        budget -= t
+    side = start
+    for step in range(switches):
+        width = a if side == 0 else m-a
+        budget += width-(2 if broken else t)
+        side = 1-side
+    return min(budget, m+m-1)
+
+
+def paths_independent(m, a, t):
+    caps = []
+    for d in range(9):
+        entries = []
+        for broken in (False, True):
+            for num in range(d+1):
+                if broken and num+2 > d:
+                    continue
+                if not broken and num != d:
+                    continue
+                for start in (0, 1):
+                    entries.append(scan_runs(m, a, t, num, start, broken))
+        caps.append(max(entries))
+    both = [0]*9
+    for left, right in itertools.product(range(9), repeat=2):
+        if left+right < 9:
+            both[left+right] = max(both[left+right], caps[left]+caps[right])
+    return [[m-1-t, m-1-t+(a-t), m-1-t+(m-a-t),
+             m-1-t+(a-t)+(m-a-t)], caps, both]
+
+
+def flags_independent():
+    return {label(f): paths_independent(*f) for f in FLAGS}
+
+
+def loss_independent():
+    table = {}
+    for p, m, a, t in LOSSES:
+        rows = []
+        bound = paths_independent(m, a, t)[2]
+        for k in range(1, 4*m-1):
+            for j in range(1, k):
+                n, residue = divmod(k-j-1, p-2)
+                if residue or n < j-j//p:
+                    continue
+                for b in (0, 1):
+                    leaves = p*n+b-j
+                    if leaves >= k:
+                        require(j < p, "spectator translation")
+                        rows.append([n, j, b, k, leaves-k, bound[leaves-k]])
+        table[label((p, m, a, t))] = sorted(rows)
+    return table
+
+
+def parts(total, high):
+    if total == 0:
+        yield ()
+    for v in range(min(total, high), 0, -1):
+        for rest in parts(total-v, v):
+            yield (v,)+rest
+
+
+def exponents_primary(blocks):
+    costs = sorted((b-1-2*i for b in blocks for i in range(b)), reverse=True)
+    return [sum(costs[:s]) for s in range(1, 6)]
+
+
+def blocks_primary():
+    result = {}
+    for dim, high in WEDGES:
+        result[label((dim, high))] = [list(b) for b in parts(dim, high)]
+    for high in (4, 6):
+        result["sp"+str(high)] = [list(b)+[1] for b in parts(8, high)
+                                  if all(b.count(j) % 2 == 0
+                                         for j in range(1, high+1, 2))]
+    return result
+
+
+def blocks_independent():
+    out = {}
+    for dim, high in WEDGES+((8, 4),):
+        rows = []
+        for length in range(1, dim+1):
+            for b in itertools.combinations_with_replacement(range(1, high+1), length):
+                if sum(b) == dim:
+                    rows.append(list(reversed(b)))
+        out[label((dim, high))] = sorted(rows, reverse=True)
+    for high in (4, 6):
+        selected = []
+        for b in out[label((8, high))]:
+            odd = [i for i in b if i % 2]
+            if odd[::2] == odd[1::2]:
+                selected.append(b+[1])
+        out["sp"+str(high)] = selected
+    del out["8_4"]
+    return out
+
+
+def exponents_independent(blocks):
+    # A basis wedge is an occupied subset in each Jordan chain. Count
+    # the unoccupied lower positions under every one of its factors.
+    pos = [(i, j) for i, b in enumerate(blocks) for j in range(b)]
+    caps = []
+    for s in range(1, 6):
+        best = 0
+        for wedge in itertools.combinations(pos, s):
+            height = 0
+            last = -1
+            for chain, j in wedge:
+                if last != chain:
+                    last, occupied = chain, 0
+                height += j - occupied
+                occupied += 1
+            if height > best:
+                best = height
+        caps.append(best)
+    return caps
+
+
+def paired_exterior(primary):
+    data = blocks_primary() if primary else blocks_independent()
+    exp = exponents_primary if primary else exponents_independent
+    out = {}
+    for key in sorted(data):
+        values = [[b, exp(b)] for b in data[key]]
+        out[key] = [len(values), [max(row[1][i] for row in values)
+                                  for i in range(5)], digest(values)]
+    return out
+
+
+def modular_primary(p):
+    return [[math.factorial(i) % p for i in range(2, 7)],
+            [x % p for x in (24, 48, 120, 360, 720)],
+            [math.comb(n, i) % p for n, i in BINS],
+            [[math.comb(n, i) % p for i in range(n+1)]
+             for n in (p-2, p-1, p, p+1)],
+            pow(4, p-2, p)]
+
+
+def modular_independent(p):
+    fact = [1]
+    pascal = [[1]]
+    for i in range(1, 16):
+        fact.append(fact[-1]*i % p)
+        row = pascal[-1]
+        pascal.append([1]+[(u+v) % p for u, v in zip(row, row[1:])]+[1])
+    terms = [sum(1 for perm in itertools.permutations(range(n))) % p
+             for n in (4, 5, 6)]
+    return [fact[2:7], [terms[0], 2*terms[0] % p, terms[1], 3*terms[1] % p,
+                       terms[2]], [pascal[i][j] for i, j in BINS],
+            pascal[p-2:p+2], next(i for i in range(p) if 4*i % p == 1)]
+
+
+# Degree-five symplectic contraction and its inverse. The two bases are
+# deliberately traversed in opposite directions.
+def wedge_mul(v, step, count, p):
+    cur = {v: 1}
+    for dummy in range(count):
+        nxt = {}
+        for word in sorted(cur):
+            for i in range(0, 8, 2):
+                if step == 1:
+                    if i in word or i+1 in word:
+                        continue
+                    other = tuple(sorted(word+(i, i+1)))
+                else:
+                    if i not in word or i+1 not in word:
+                        continue
+                    other = tuple(x for x in word if x not in (i, i+1))
+                nxt[other] = (nxt.get(other, 0)+cur[word]) % p
+        cur = nxt
+    return cur
+
+
+def symplectic_primary(p):
+    triple = list(itertools.combinations(range(8), 3))
+    five = list(itertools.combinations(range(8), 5))
+    matrix = []
+    for x in triple:
+        image = wedge_mul(x, 1, 1, p)
+        contracted = wedge_mul(x, -1, 1, p)
+        for u in sorted(contracted):
+            raised = wedge_mul(u, 1, 2, p)
+            for v in sorted(raised):
+                image[v] = (image.get(v, 0)-pow(4, p-2, p)*raised[v]*contracted[u]) % p
+        back = {}
+        for v in sorted(image):
+            for u in sorted(wedge_mul(v, -1, 1, p)):
+                back[u] = (back.get(u, 0)+image[v]) % p
+        require([back.get(u, 0) for u in triple] == [int(u == x) for u in triple],
+                "inverse on triples")
+        matrix.append([image.get(v, 0) for v in five])
+    return [len(matrix), sum(sum(i != 0 for i in row) for row in matrix), digest(matrix)]
+
+
+def symplectic_independent(p):
+    # Build the actual contraction matrix by bit masks, invert by elimination.
+    masks = [tuple(i for i in range(8) if w & (1 << i)) for w in range(256)]
+    triple = sorted(w for w in masks if len(w) == 3)
+    five = sorted(w for w in masks if len(w) == 5)
+    mat = []
+    for w in five:
+        row = []
+        for v in triple:
+            rest = [i for i in w if i not in v]
+            row.append(int(len(rest) == 2 and rest[0] % 2 == 0 and rest[1] == rest[0]+1))
+        mat.append(row+[int(w == v) for v in five])
+    size = len(mat)
+    for k in range(size):
+        pivots = [i for i in range(k, size) if mat[i][k] % p]
+        require(bool(pivots), "singular contraction")
+        j = pivots[0]
+        mat[k], mat[j] = mat[j], mat[k]
+        factor = next(x for x in range(1, p) if x*mat[k][k] % p == 1)
+        mat[k] = [v*factor % p for v in mat[k]]
+        for row in range(size):
+            c = mat[row][k]
+            if row != k and c:
+                mat[row] = [(u-c*v) % p for u, v in zip(mat[row], mat[k])]
+    inv = [row[size:] for row in mat]
+    return [size, sum(1 for row in inv for v in row if v), digest(inv)]
+
+
+# Compute the supports of the low-plane lifts in a Darboux basis.
+HEIGHT = (0, 0, 1, 2, 3, 4, 5, 5)
+PAIRS = ((0, 7), (1, 6), (2, 5), (3, 4))
+
+
+def support_primary():
+    out = []
+    for src in itertools.combinations(range(6), 3):
+        coeff = {}
+        for pair in PAIRS:
+            if not any(x in src for x in pair):
+                seq = pair+src
+                key = tuple(sorted(seq))
+                sign = (-1)**sum(x > y for i, x in enumerate(seq) for y in seq[i+1:])
+                coeff[key] = coeff.get(key, 0)+4*sign
+            if all(x in src for x in pair):
+                sign = (-1)**(src.index(pair[0])+src.index(pair[1])-1)
+                remaining = tuple(x for x in src if x not in pair)
+                for a, b in itertools.combinations(PAIRS, 2):
+                    if remaining[0] in a+b:
+                        continue
+                    seq = a+b+remaining
+                    key = tuple(sorted(seq))
+                    power = sum(x > y for i, x in enumerate(seq) for y in seq[i+1:])
+                    coeff[key] = coeff.get(key, 0)-2*sign*((-1)**power)
+        for key in sorted(coeff):
+            if coeff[key]:
+                out.append([list(src), list(key), coeff[key]])
+    return out
+
+
+def support_independent():
+    def oriented(seq):
+        arr = list(seq)
+        sign = 1
+        for i in range(len(arr)):
+            while i and arr[i] < arr[i-1]:
+                arr[i-1], arr[i] = arr[i], arr[i-1]
+                i -= 1
+                sign = -sign
+        return sign
+    table = []
+    for src in itertools.combinations(range(6), 3):
+        for tgt in itertools.combinations(range(8), 5):
+            val = 0
+            for j in range(4):
+                left = (j, 7-j)
+                if tuple(sorted(left+src)) == tgt:
+                    val += 4*oriented(left+src)
+            for x in range(3):
+                for y in range(x+1, 3):
+                    if src[x]+src[y] != 7:
+                        continue
+                    k = src[3-x-y]
+                    sign = oriented((src[x], src[y], k))
+                    for i, j in itertools.product(range(4), repeat=2):
+                        seq = (i, 7-i, j, 7-j, k)
+                        if tuple(sorted(seq)) == tgt:
+                            val -= sign*oriented(seq)
+            if val:
+                table.append([list(src), list(tgt), val])
+    return table
+
+
+def weight_report(primary):
+    data = support_primary() if primary else support_independent()
+    weights = [sum(HEIGHT[i] for i in tgt) for src, tgt, coef in data]
+    double = [row for row in data if 6 in row[1] and 7 in row[1]]
+    require(all(0 in row[1] and 1 in row[1] for row in double), "two high slots")
+    require(max(weights) <= 14, "omega budget")
+    return [len(data), max(weights), len(double), min(row[2] for row in data),
+            max(row[2] for row in data), digest(data)]
+
+
+# Separated variables X,Y,Z keep track of powers before, between and
+# after the two maps in the two-copy calculation. Check the diagonal
+# differences, both telescopes, both corners and the lower left return.
+def bridge_primary(p):
+    n = p-2
+    checks = [0]*7
+    lower = 0
+    for a in range(n+1):
+        for b in range(n-a+1):
+            c = n-a-b
+            # Coefficients in the degree-n simplex.
+            checks[0] += abs(1-int(a == 0)-int(a > 0))
+            checks[1] += abs(1-int(c == 0)-int(c > 0))
+            checks[2] += abs(int(b > 0)-int(a > 0)-int(a == 0)+int(b == 0))
+            checks[3] += abs(int(b > 0)-int(c > 0)-int(c == 0)+int(b == 0))
+            for k in range(c+1):
+                # Coefficient with translation exponent c-k by Vandermonde.
+                val = math.comb(a+b+k+2+c-k, c-k) % p
+                lower += int(val != int(k == c))
+    for i in range(n+2):
+        j = n+1-i
+        checks[4] += abs(1-int(i > 0)-int(j == n+1))
+        checks[5] += abs(1-int(j > 0)-int(i == n+1))
+        checks[6] += abs(int(j > 0)-int(i > 0)-int(i == 0)+int(j == 0))
+    # Evaluate the resulting coefficient lists as a reproducible fingerprint.
+    d = []
+    # Collect the homogeneous two-variable sums once per (x,y).
+    powers = [[pow(x, i, p) for i in range(n+1)] for x in range(p)]
+    for xs, ys in itertools.product(powers, repeat=2):
+        coeffs = [sum(xs[i]*ys[k-i] for i in range(k+1)) for k in range(n+1)]
+        for zs in powers:
+            d.append([sum(coeffs[i]*zs[k-i] for i in range(k+1)) % p for k in (n-1, n)])
+    require(not any(checks) and not lower, "bridge coefficients")
+    return [checks, lower, len(d), digest(d)]
+
+
+@memoize
+def complete(degree, values, p):
+    row = [1]+[0]*degree
+    for x in values:
+        for i in range(1, degree+1):
+            row[i] = (row[i]+x*row[i-1]) % p
+    return row
+
+
+def bridge_independent(p):
+    # Degrees in each variable are below p. Equality on this grid proves
+    # the polynomial identities. Translation by one generates the field.
+    n = p-2
+    checks = [0]*7
+    lower = 0
+    d = []
+    for x, y, z in itertools.product(range(p), repeat=3):
+        h, g = complete(n, (x, y, z), p)[-2:]
+        d.append([h, g])
+        lower += int(g != complete(n, ((x+1) % p, (y+1) % p, (z+1) % p), p)[-1])
+        yz = complete(n, (y, z), p)[-1]
+        xy = complete(n, (x, y), p)[-1]
+        xz, big = complete(n+1, (x, z), p)[-2:]
+        residuals = (g-yz-x*h, g-xy-h*z, (y-x)*h-yz+xz,
+                     (y-z)*h-xy+xz, big-x*xz-z**(p-1),
+                     big-xz*z-x**(p-1), (z-x)*xz-z**(p-1)+x**(p-1))
+        for i, v in enumerate(residuals):
+            checks[i] += int(v % p != 0)
+    complete.cache_clear()
+    require(not any(checks) and not lower, "bridge grid")
+    return [checks, lower, len(d), digest(d)]
+
+
+def spare_primary():
+    # Remaining possibilities with one extra direction at eleven.
+    out = {}
+    for m in (14, 15):
+        stages = []
+        for width in (10, 11):
+            rows = []
+            for k, other, extra in itertools.product(range(1, 12), range(1, 12), (0, 1)):
+                if not 12 <= k+other <= 13:
+                    continue
+                y = k-1+extra
+                if y and 2*m+1-width >= m+y+4:
+                    rows.append([k, other, extra])
+            stages.append(rows)
+        allowed = [r for r in stages[1] if r[2] or (m-r[0]) % 2 == 0]
+        out[str(m)] = stages+[allowed]
+    return out
+
+
+def spare_independent():
+    out = {}
+    for size in (14, 15):
+        result = [[], [], []]
+        for rank in range(size):
+            for dual in range(size):
+                if min(rank, dual) < size-11 or not 2*size-13 <= rank+dual <= 2*size-12:
+                    continue
+                for column in (True, False):
+                    x = size-rank-1
+                    zeros = x+int(column)
+                    if not zeros:
+                        continue
+                    slot = [size-rank, size-dual, int(column)]
+                    for stage, left in enumerate((size-10, size-11)):
+                        cost = x+(size-x)+1+left
+                        if cost-size-zeros >= 4:
+                            result[stage].append(slot)
+                            if stage == 1 and (column or rank % 2 == 0):
+                                result[2].append(slot)
+        out[str(size)] = [sorted(r) for r in result]
+    return out
+
+
+def tight_primary():
+    # Refined bounds after the three low columns are killed, using the
+    # unrestricted leg estimates for higher multiplicities.
+    out = {}
+    for m, a, t, single, switch, two in ((13, 5, 4, 6, 10, 13),
+                                          (15, 7, 5, 8, 11, 14)):
+        higher = [leg_bound(m, a, t, i) for i in (3, 4)]
+        out[str(m)] = [[single+two, switch*2, single+m-1],
+                       [single+higher[1], switch+higher[0], two*2],
+                       [single+5, single+4]]
+    return out
+
+
+def tight_independent():
+    out = {}
+    for m, a, t, reduction in ((13, 5, 4, 2), (15, 7, 5, 1)):
+        caps, levels, unused = paths_independent(m, a, t)
+        zero = caps[0]-reduction
+        one = max(caps[1], caps[2]-2)
+        two = max(caps[3], m-1)
+        path = [zero, one, two]+levels[3:5]
+        out[str(m)] = [[path[0]+path[2], path[1]+path[1], m-1+path[0]],
+                       [path[i]+path[4-i] for i in range(3)],
+                       [path[0]+j for j in (5, 4)]]
+    return out
+
+
+def restricted_primary():
+    out = {}
+    for m in (12, 13, 14):
+        for a in range(5 if m < 14 else 7, (8, 10, 8)[m-12]):
+            both = [max(leg_bound(m, a, 4, j)+leg_bound(m, a, 4, d-j)
+                        for j in range(d+1)) for d in (4, 6)]
+            full = max(run_bound(m, a, 4, 1, side) for side in (0, 1))
+            light = m-4
+            two = 2*m-13
+            low = 3 if m < 14 else 4
+            two_low = max(m-1, two-(a-5))
+            out[label((m, a))] = [m-5+low, full+light, two+low,
+                                   two_low+m-5]+both
+    return out
+
+
+def restricted_independent():
+    out = {}
+    cases = ((12, (5, 6, 7)), (13, (5, 6, 7, 8, 9)), (14, (7,)))
+    for m, ranks in cases:
+        for a in ranks:
+            u, legs, totals = paths_independent(m, a, 4)
+            light = []
+            for d in (1, 2):
+                sides = [(1-d+i) % 2 for i in range(d+1)]
+                count = m
+                for side in sides[:-1]:
+                    count += (a, m-a)[side]-4
+                # All except one nonpivot in the final odd run are lost.
+                count -= a-1
+                light.append(count-1)
+            height = 4 if m == 14 else 3
+            out[label((m, a))] = [legs[0]+height, legs[1]+light[0],
+                                   legs[2]+height, legs[0]+max(m-1, light[1]),
+                                   totals[4], totals[6]]
+    return out
+
+
+def paired_skew_primary():
+    # J_8 is skew for the indicated alternating antidiagonal.
+    form = [[(-1)**i*int(i+j == 7) for j in range(8)] for i in range(8)]
+    op = [[int(j == i+1) for j in range(8)] for i in range(8)]
+    ranks = []
+    matrix = op
+    for step in range(8):
+        ranks.append(sum(1 for r in matrix if any(r)))
+        matrix = [[sum(matrix[i][l]*op[l][j] for l in range(8))
+                   for j in range(8)] for i in range(8)]
+    errors = [sum(op[k][i]*form[k][j]+form[i][k]*op[k][j] for k in range(8))
+              for i, j in itertools.product(range(8), repeat=2)]
+    trace = sum((-1)**(6-j+3*(j-4))*math.factorial(5) for j in (4, 5, 6))
+    return [ranks, sum(abs(v) for v in errors), trace]
+
+
+def skew_independent():
+    def pairing(i, j):
+        if min(i, j) < 1 or i+j != 9:
+            return 0
+        return 1 if i % 2 else -1
+
+    # Count occupied targets and recompute the trace by deletion and
+    # block insertion in a six-letter permutation.
+    ranks = [len([a for a in range(1, 9) if a > k]) for k in range(1, 9)]
+    error = sum(abs(pairing(i-1, j)+pairing(i, j-1))
+                for i in range(1, 9) for j in range(1, 9))
+    trace = 0
+    for row in itertools.permutations(range(6)):
+        if 5 in row[:3]:
+            continue
+        seq = []
+        for v in row[3:]:
+            if v == 5:
+                seq.extend(row[:3])
+            else:
+                seq.append(v)
+        parity = sum(w > v for i, w in enumerate(row) for v in row[i+1:])
+        parity += sum(w > v for i, w in enumerate(seq) for v in seq[i+1:])
+        trace += 1 if parity % 2 == 0 else -1
+    return [ranks, error, trace]
+
+
+def paired_primary():
+    # Heights for the alternating arrow and the final zero-row test.
+    heights = []
+    order = []
+    for l in range(4, 11, 2):
+        for d in range(12-l, 15-l):
+            if d == 2:
+                heights.append([l, d, 10, 4])
+            elif d % 2:
+                heights.append([l, d, l, 14-l])
+                for i in range(d+3, 15):
+                    for j in range(1, l):
+                        if j-1 >= i-d-1 and min(i, 10)+j <= 10:
+                            order.append([l, d, i, j])
+    return [sorted(heights), sorted(order)]
+
+
+def paired_independent():
+    # Enumerate admissible Jordan partitions of each image with a single
+    # long string and at most two short dimensions. Use the actual rank
+    # and parity tests before counting generators in the opposite arrow.
+    images = []
+    for size in range(3, 12):
+        for d in range(1, size+1):
+            for spare in ([], [1], [2], [1, 1]):
+                if sum(spare)+d != size or d > 10 or any(t > d for t in spare):
+                    continue
+                if d <= 2 and size > 4:
+                    continue
+                images.append([d]+spare)
+    heights = []
+    orders = []
+    for a, b in itertools.product(images, repeat=2):
+        if sum(a)+sum(b) != 14:
+            continue
+        if any(a.count(v) % 2 for v in a if v % 2):
+            continue
+        if any(b.count(v) % 2 for v in b if v % 2 == 0):
+            continue
+        l, d = a[0], b[0]
+        high, low = max(l, d), min(l, d)
+        if high < 4 or not 12-high <= low <= 12-(high-2):
+            continue
+        heights.append([l, d, sum(a), sum(b)])
+        if d < 3:
+            continue
+        for z in range(l-1):
+            for e in range(15):
+                # e earlier even positions and z earlier odd positions
+                if e <= d+2 or e-z > sum(b):
+                    continue
+                cost = z+(14-z)+max(14-e, 4)
+                if cost >= 14+(z+1)+4:
+                    orders.append([l, d, e, z+1])
+    return [sorted(heights), sorted(orders)]
+
+
+def paired_controls(packet):
+    # The checker evaluates a mathematical predicate, never a digest of
+    # an instance. Acceptance, rejection with the named diagnostic and
+    # acceptance after restoration are each required.
+    names = []
+
+    def trial(name, value, altered, predicate):
+        require(name not in names and value != altered, "bad mutation "+name)
+        reason = "rejected "+name
+        record = [value]
+
+        def inspect_record():
+            if not predicate(record[0]):
+                raise ValueError(reason)
+
+        inspect_record()
+        record[0] = altered
+        try:
+            inspect_record()
+        except ValueError as problem:
+            require(type(problem) is ValueError and problem.args == (reason,), "wrong diagnostic "+name)
+        else:
+            raise ValueError("accepted mutation "+name)
+        record[0] = value
+        inspect_record()
+        names.append(name)
+
+    for m, a, t in FLAGS:
+        key = label((m, a, t))
+        path = packet["paths"][key][0]
+        trial("switch balance "+key, path[1], path[1]+1,
+              lambda x: x-path[2] == 2*a-m)
+        trial("omitted cuts "+key, path[3], path[3]+t,
+              lambda x: x+3*t == 2*m-1)
+    for p, m, a, t in LOSSES:
+        key = label((p, m, a, t))
+        rows = packet["loss"][key]
+        first = min(r[3] for r in rows)
+        trial("first loss "+key, first, first-1, lambda x: x == p)
+        last = max(r[0] for r in rows)
+        trial("last loss "+key, last, last+1,
+              lambda x: 2+(p-2)*x <= 4*m-2 < 2+(p-2)*(x+1))
+        ambiguous = [r[:3] for r in rows if r[0] > 1 and r[3] <= r[5]]
+        allowed = []
+        if key == "11_13_5_4":
+            allowed = [[2, 1, 0], [2, 1, 1], [3, 1, 1]]
+        if key in ("13_13_5_4", "13_15_7_5"):
+            allowed = [[2, 1, 1]]
+        trial("unresolved raw lengths "+key, ambiguous, ambiguous+[[4, 1, 1]],
+              lambda x: x == allowed)
+    heights = packet["heights"]
+    for key, top in (("5_4", 4), ("6_5", 6), ("7_5", 7), ("7_6", 9),
+                     ("8_6", 10), ("9_4", 8), ("sp4", 8), ("sp6", 10)):
+        cap = max(heights[key][1])
+        trial("exterior cutoff "+key, cap, top+1, lambda x: x <= top)
+    trial("fifth power rank six", heights["6_5"][1][4], 6, lambda x: x < 6)
+    trial("fifth power rank seven", heights["7_6"][1][4], 9, lambda x: x < 9)
+    trial("tail square", heights["sp6"][1][1], 9, lambda x: x < 9)
+    trial("low triple", heights["6_5"][1][2], 10, lambda x: x < 10)
+    for p in paired_PRIMES:
+        key = str(p)
+        mods = packet["field"][key]
+        fact, constants, bins, pascal, inv = mods
+        for j in range(2, 6):
+            trial("average "+label((p, j)), fact[j-2], 0, lambda x: x % p != 0)
+        trial("fourth trace "+key, constants[3], 0, lambda x: x % p != 0)
+        trial("inverse coefficient "+key, inv, -inv, lambda x: 4*x % p == 1)
+        trial("Pascal difference "+key, pascal[1], pascal[0]+[1],
+              lambda row: all(((-1)**i)*v % p == 1 for i, v in enumerate(row)))
+        trial("Frobenius cross terms "+key, pascal[2][1:-1], [1]+pascal[2][2:-1],
+              lambda mid: not any(mid))
+        trial("sixth mixed edge "+key, bins[0], 0, lambda x: x == 20 % p)
+        trial("eighth mixed edge "+key, bins[1], 0, lambda x: x == 70 % p)
+        dim, nz, unused = packet["contraction"][key]
+        trial("contraction rank "+key, dim, dim-1,
+              lambda x: x == math.comb(8, 3) == math.comb(8, 5))
+        trial("inverse support "+key, nz, dim,
+              lambda x: x == 32+8*3*3)
+        bridge = packet["bridges"][key]
+        trial("common translation "+key, bridge[1], 1, lambda x: x == 0)
+        for j, role in enumerate(("upper scalar", "lower scalar", "first insertion",
+                                  "second insertion", "first corner", "second corner",
+                                  "letter telescope")):
+            trial(role+" "+key, bridge[0][j], 1, lambda x: x == 0)
+    budget = packet["adjustment"][1]
+    trial("single normalized prefix", budget, 15, lambda x: x <= 9+5)
+    trial("successive corrections", budget, 18, lambda x: x < 8+5+5)
+    trial("double high support", packet["adjustment"][2], 0, lambda x: x > 0)
+    for key, p in (("13", 11), ("15", 13)):
+        refined = packet["refined"][key]
+        trial("critical letter "+key, refined[2][0], p-1, lambda x: x == p)
+        trial("low columns "+key, refined[2][1], p, lambda x: x < p)
+        trial("third loss "+key, max(refined[1]), 3*p-4, lambda x: x < 3*p-4)
+    trial("even leg at eleven", packet["refined"]["13"][0][1], 19, lambda x: x == 20)
+    trial("odd leg at eleven", packet["paths"]["13_5_4"][0][1], 10, lambda x: x+10 < 20)
+    trial("spare at fourteen", packet["spare"]["14"][1], [[1, 11, 1]], lambda x: not x)
+    trial("spare parity at fifteen", packet["spare"]["15"][2],
+          [[2, 10, 0]], lambda x: x == [[1, 11, 1]])
+    for desc in sorted(packet["restricted"]):
+        m, a = [int(w) for w in desc.split("_")]
+        values = packet["restricted"][desc]
+        p = 11 if m == 12 else 13
+        trial("restricted switches "+desc, max(values[1:4]), 2*p-2, lambda x: x < 2*p-2)
+        trial("higher loss "+desc, values[4], 3*p-4, lambda x: x < 3*p-4)
+        trial("fourth loss "+desc, values[5], 4*p-6, lambda x: x < 4*p-6)
+        if m < 14:
+            trial("compressed height "+desc, values[0], p, lambda x: x < p)
+    trial("skew defect", packet["skew"][1], 2, lambda x: x == 0)
+    trial("sixth rank", packet["skew"][0][5], 0, lambda x: x == 2)
+    trial("frame insertion", packet["skew"][2], 120, lambda x: x == 360)
+    choices, order = packet["two_spares"]
+    trial("opposite longest parities", choices, choices+[[6, 8, 6, 8]],
+          lambda rows: all(d == 2 or l+d == 13 for l, d, s, r in rows))
+    trial("alternating cyclic rank", choices, [[6, 7, 7, 7]],
+          lambda rows: all(l == s and s % 2 == 0 for l, d, s, r in rows))
+    trial("short symmetric block", [r for l, d, s, r in choices if d == 2], [2],
+          lambda values: values == [4])
+    trial("first odd column", order, order+[[8, 5, 8, 3]],
+          lambda rows: bool(rows) and all(d == 3 and l == 10 for l, d, i, j in rows))
+    require(len(names) >= 50, "too few negative tests")
+    return sorted(names)
+
+
+def paired_certificate(primary):
+    field = modular_primary if primary else modular_independent
+    inv = symplectic_primary if primary else symplectic_independent
+    bridge = bridge_primary if primary else bridge_independent
+    packet = {
+        "two_spares": paired_primary() if primary else paired_independent(),
+        "restricted": restricted_primary() if primary else restricted_independent(),
+        "skew": paired_skew_primary() if primary else skew_independent(),
+        "paths": flags_primary() if primary else flags_independent(),
+        "loss": loss_primary() if primary else loss_independent(),
+        "heights": paired_exterior(primary),
+        "field": {str(p): field(p) for p in paired_PRIMES},
+        "binomial_indices": BINS,
+        "contraction": {str(p): inv(p) for p in paired_PRIMES},
+        "adjustment": weight_report(primary),
+        "bridges": {str(p): bridge(p) for p in paired_PRIMES},
+        "spare": spare_primary() if primary else spare_independent(),
+        "refined": tight_primary() if primary else tight_independent()
+    }
+    names = paired_controls(packet)
+    packet["controls"] = names
+    packet["control_count"] = len(names)
+    return packet
+
+
+# Short strings, compression and comparison boundaries
+
+
+def choose(n, r):
+    if r < 0 or n < r:
+        return 0
+    return math.comb(n, r)
+
+
+def gaussian(rows, p):
+    a = [[z % p for z in row] for row in rows]
+    top = 0
+    for j in range(len(a[0])):
+        k = next((i for i in range(top, len(a)) if a[i][j]), -1)
+        if k < 0:
+            continue
+        a[top], a[k] = a[k], a[top]
+        h = pow(a[top][j], p - 2, p)
+        for i in range(top + 1, len(a)):
+            c = h * a[i][j]
+            if c:
+                a[i] = [(u - c * v) % p for u, v in zip(a[i], a[top])]
+        top += 1
+    return top
+
+
+def primary_exterior(out):
+    pairs = list(itertools.combinations(range(5), 2))
+    triples = list(itertools.combinations(range(5), 3))
+    eps = [(i, j) for i in range(5) for j in range(5)]
+    ten = [[int((i, j) == x) - int((j, i) == x) for x in eps] for i, j in pairs]
+    delta = []
+    for v in triples:
+        delta.append([sum((-1) ** j * (x + 1) for j, x in enumerate(v)
+                          if v[:j] + v[j + 1:] == ab) for ab in pairs])
+    for p in (5, 7, 11, 17, 19, 23, 29):
+        out["pair-rank-" + str(p)] = gaussian(ten, p)
+        out["triple-rank-" + str(p)] = gaussian(delta, p)
+    out["retained-directions"] = len(ten) + 1
+    out["split-at-seven"] = 13 - out["retained-directions"]
+    out["remaining-at-five"] = 6 - out["split-at-seven"]
+    for n in (4, 5):
+        counts = [0, 0]
+        for i, j in itertools.product(range(n), repeat=2):
+            acc = 0
+            for perm in itertools.permutations(range(n)):
+                sign = (-1) ** sum(a > b for z, a in enumerate(perm) for b in perm[z + 1:])
+                w = list(perm)
+                w[w.index(j)] = i
+                if sorted(w) == list(range(n)):
+                    acc += sign * (-1) ** sum(a > b for z, a in enumerate(w) for b in w[z + 1:])
+            require(acc == (math.factorial(n) if i == j else 0), "determinant inserts")
+            counts[int(i != j)] += int(acc != 0)
+        out["frame-" + str(n)] = counts
+    for m in (5, 6):
+        total = 0
+        for perm in itertools.permutations(range(m)):
+            j = perm.index(m - 1)
+            if j < 3:
+                continue
+            rest = perm[3:j] + perm[:3] + perm[j + 1:]
+            inversions = sum(a > b for w in (perm, rest) for i, a in enumerate(w) for b in w[i+1:])
+            total += (-1) ** inversions
+        out["trace-" + str(m)] = total
+        out["residue-" + str(m)] = [total % p for p in (5, 7, 17, 19)]
+    # In the symplectic monomial basis all pairs are consecutive.
+    def step(poly, up):
+        z = {}
+        for mon, a in poly.items():
+            for i in range(0, 8, 2):
+                hits = (i in mon) + (i + 1 in mon)
+                if up and hits == 0:
+                    dest = tuple(sorted(mon + (i, i + 1)))
+                elif not up and hits == 2:
+                    dest = tuple(x for x in mon if x != i and x != i + 1)
+                else:
+                    continue
+                z[dest] = z.get(dest, 0) + a
+        return z
+    types = [0, 0, 0]
+    for mon in itertools.combinations(range(8), 5):
+        v = {mon: 1}
+        c = step(v, False)
+        lc = step(c, True)
+        llcc = step(step(step(c, False), True), True)
+        for w in itertools.combinations(range(8), 5):
+            require(4 * lc.get(w, 0) - llcc.get(w, 0) == 4 * int(w == mon),
+                  "inverse contraction in degree five")
+        types[len(c)] += 1
+    out["wedge-five-types"] = types
+    out["primitive-monomials"] = sum(not step({x: 1}, False)
+                                      for x in itertools.combinations(range(8), 4))
+
+
+def independent_exterior(out):
+    # Coordinate projection onto strictly upper entries splits the tensor map.
+    # Conjugate the nonzero Koszul covector to e_1^*.
+    for p in (5, 7, 11, 17, 19, 23, 29):
+        out["pair-rank-" + str(p)] = sum(range(5))
+        out["triple-rank-" + str(p)] = choose(sum(1 for i in range(2, 6)), 2)
+    out["retained-directions"] = 1 + choose(5, 2)
+    out["split-at-seven"] = sum(1 for i in range(13) if i > choose(5, 2))
+    out["remaining-at-five"] = 13 - 7 - (12 - choose(5, 2))
+    for n in (4, 5):
+        out["frame-" + str(n)] = [sum(1 for k in range(n)), 0]
+    for m in (5, 6):
+        total = math.factorial(m - 1) * sum((-1) ** (m - j + 3 * (j - 4))
+                                             for j in range(4, m + 1))
+        out["trace-" + str(m)] = total
+        out["residue-" + str(m)] = [total % p for p in (5, 7, 17, 19)]
+    # One full pair gives LC=1 and C^2=0. With two pairs there is one
+    # singleton and three possible choices of the empty pair. LC=1+all-ones.
+    for i, j in itertools.product(range(3), repeat=2):
+        a = 1 + int(i == j)
+        b = math.factorial(2) ** 2
+        require(4 * a - b == 4 * int(i == j), "three possible empty pairs")
+    out["wedge-five-types"] = [choose(4, a) * choose(4 - a, 5 - 2 * a) * 2 ** (5 - 2 * a)
+                                for a in range(3)]
+    out["primitive-monomials"] = 2 ** 4
+
+
+def primary_order(out):
+    # Local prefix ranks, including the step from 7 to 8 and from 6 to 7.
+    counts = [0, 0, 0, 0]
+    cases = []
+    for x, y, z, t in itertools.product(range(8), range(9), range(6), range(6)):
+        if y - x not in (0, 1) or t - z not in (0, 1):
+            continue
+        if y < 5 or z < 2 or t < 3 or x > 7 or x < 2:
+            continue
+        for order in (0, 1):
+            if order == 0 and y + z > 6:
+                continue
+            if order == 1 and x + t > 7:
+                continue
+            counts[order] += 1
+            if x - 2 >= 3:
+                counts[2 + order] += 1
+            cases.append([x, y, z, t, order])
+    out["middle-counts"] = counts
+    out["middle-paths"] = sorted(cases)
+    for a in (5, 6):
+        b = 13 - a
+        for d in (1, 2):
+            n = max(i for i in range(14) if i + d <= a + 4)
+            out["prefix-" + str(a) + "-" + str(d)] = [n, 13 - n, b - (13 - n) + d]
+    for p in (5, 7):
+        both = []
+        for a in range(1, 13):
+            b = 13 - a
+            for tops in range(1, 14):
+                x = b - tops
+                if a >= 5 and (x >= 6 or (p == 5 and x == 5 and a >= 7)):
+                    both.append([a, b, tops])
+        out["before-" + str(p)] = both
+        out["after-" + str(p)] = [u for u in both if u[1] - u[2] != 5 and u[2] == 1]
+    out["endpoint-needs"] = [8 - (5 - 2), 6 - 2, 7 - 4, 6 - 3]
+    out["disjoint-rank"] = (7 - 4) + (6 - 3)
+    # Extremal pivot word retained by the earlier cut test.
+    w = "110100101"
+    cuts = [[w[:i].count("0"), w[i:].count("1")] for i in range(10)]
+    out["pivot-min"] = min(sum(x) for x in cuts)
+    out["pivot-cut"] = cuts[4]
+    out["pivot-length"] = max(n for n in range(10)
+                              if any("01" not in "".join(w[j] for j in c)
+                                     for c in itertools.combinations(range(9), n)))
+
+
+def independent_order(out):
+    # The first alternative has 5+2>6. In the other, x>=4 and t>=3
+    # force equality. Hence y=5, z can be either 2 or 3.
+    rows = [[4, 5, 3 - h, 3, 1] for h in (1, 0)]
+    out["middle-paths"] = rows
+    out["middle-counts"] = [0, len(rows), 0, sum(5 - (7 - v[0]) >= 3 for v in rows)]
+    for a in (5, 6):
+        for d in (1, 2):
+            save = 9 - a
+            out["prefix-" + str(a) + "-" + str(d)] = [13 - d - save, save + d, 4]
+    core = [[5, 8, 1], [5, 8, 2], [6, 7, 1]]
+    for p in (5, 7):
+        out["before-" + str(p)] = core + ([[7, 6, 1]] if 360 % p == 0 else [])
+        out["after-" + str(p)] = [core[0], core[2]]
+    out["endpoint-needs"] = [5, 4, 3, 3]
+    out["disjoint-rank"] = sum(out["endpoint-needs"][2:])
+    pivots = [1, 2, 4, 7, 9]
+    spans = [9 - len(pivots)] + [i + 1 + (9 - j) - (len(pivots) - 1 - i)
+                                  for i, j in enumerate(pivots)]
+    out["pivot-length"] = max(spans)
+    out["pivot-min"] = 9 - max(spans)
+    out["pivot-cut"] = [sum(1 for j in range(1, 5) if j not in pivots),
+                        sum(j > 4 for j in pivots)]
+
+
+def cap_primary(e):
+    # A single nonsingle leaf using two excess letters can be a triple.
+    def single(h):
+        return (8, 13, 13, 25, 25)[h]
+    return max(single(i) + single(e - i) for i in range(e + 1))
+
+
+def primary_transfer(out):
+    for p in (17, 19, 23, 29):
+        words = []
+        for n, j, b in itertools.product(range(1, 5), range(1, 51), (0, 1)):
+            size = 1 + (p - 2) * n + j
+            letters = p * n - j + b
+            if n >= j - j // p and size <= 50 and letters >= size:
+                excess = letters - size
+                words.append([n, j, b, size, excess])
+                require(size > cap_primary(excess), "loss word survives")
+        short = str(p)
+        out["words-" + short] = words
+        out["scalar-" + short] = sum(v[2] == 0 for v in words)
+        out["letter-" + short] = sum(v[2] == 1 for v in words)
+        for n in (7, 8, 9):
+            entries = [i for i, j, k in itertools.product(range(9), range(4), range(n - 1))
+                       if i + j + k == p - 1]
+            out["error-" + short + "-" + str(n)] = [len(entries), min(entries + [9])]
+        out["raw-" + short] = sum(i + j + k == p - 1 for i, j, k in
+                                   itertools.product(range(9), repeat=3))
+    out["switch-one"] = max(13 + k - 1 - 2 * t for k in range(4, 10) for t in range(4, 9))
+    out["switch-two"] = max(2 * 13 - 1 - 3 * t for t in range(4, 9))
+    out["plane-margin"] = 16 - (9 + 5)
+    out["unit-lift-degree"] = 4 * 2 - 17
+    for a, n, p in ((5, 7, 17), (5, 8, 17), (6, 8, 19), (6, 9, 19)):
+        power = p - 1 - 3 - (n - 2)
+        b = 13 - a
+        out["image-" + str(a) + "-" + str(n)] = a + len([i for i in range(b) if i >= power])
+    out["trace-lifts"] = []
+    for a, v in ((8, 3), (7, 4), (6, 4), (5, 4)):
+        w = a - 2
+        possible = [(i, j) for i, j, k in itertools.product(range(9), range(9), range(v+1))
+                    if i + j + k == 18]
+        l = min(min(x) for x in possible)
+        out["trace-lifts"].append([l, l - max(v, w), 19 - 2 * l])
+
+
+def box_count(n, bounds):
+    ans = 0
+    for mask in range(8):
+        excess = sum(bounds[j] + 1 for j in range(3) if mask & (1 << j))
+        ans += (-1) ** bin(mask).count("1") * choose(n - excess + 2, 2)
+    return ans
+
+
+def independent_transfer(out):
+    for p in (17, 19, 23, 29):
+        rows = []
+        for size in range(1, 51):
+            for letters in range(size, size + 5):
+                for b in (0, 1):
+                    top = size + letters - b - 1
+                    n, rem = divmod(top, 2 * (p - 1))
+                    j = size - 1 - (p - 2) * n
+                    if rem == 0 and 1 <= j <= n:
+                        e = letters - size
+                        require(size > [16, 21, 26, 44, 44][e], "loss capacity")
+                        rows.append([n, j, b, size, e])
+        key = str(p)
+        out["words-" + key] = sorted(rows)
+        out["letter-" + key] = sum(x[2] for x in rows)
+        out["scalar-" + key] = len(rows) - out["letter-" + key]
+        out["raw-" + key] = box_count(p - 1, [8, 8, 8])
+        for n in (7, 8, 9):
+            v = box_count(p - 1, [8, 3, n - 2])
+            out["error-" + key + "-" + str(n)] = [v, p - 2 - n if v else 9]
+    out["switch-one"] = 12 + max(range(10)) - 8
+    out["switch-two"] = 25 - 12
+    out["plane-margin"] = 17 - 15
+    out["unit-lift-degree"] = -9
+    for a, n in ((5, 7), (5, 8), (6, 8), (6, 9)):
+        initial = (15 if a == 5 else 17) - n
+        out["image-" + str(a) + "-" + str(n)] = 13 - min(13 - a, initial)
+    out["trace-lifts"] = [[7, 1, 5], [6, 1, 7], [6, 2, 7], [6, 2, 7]]
+
+
+def paired_matrix(p, q):
+    # Long string of length p+1 and three singles. J is in dual basis order.
+    n, m = p + 1, p + 4
+    size = range(m)
+
+    def zero():
+        return [[0] * m for i in size]
+
+    def tr(a):
+        return [list(x) for x in zip(*a)]
+
+    def scale(a, k):
+        return [[k * x % p for x in row] for row in a]
+
+    def mult(a, b):
+        return [[sum(u * v for u, v in zip(row, col)) % p for col in tr(b)]
+                for row in a]
+
+    def block(a, b, c, d):
+        return [x + y for x, y in zip(a + c, b + d)]
+
+    c, f, g = zero(), zero(), zero()
+    for i in range(1, n):
+        c[i - 1][i] = 1
+    b = scale(tr(c), -1)
+    for i in range(3, n + 1):
+        f[n + 2 - i][i - 1] = (-1) ** (n - i)
+    f[n][n - 1], f[n - 1][n] = 1, -1
+    for i in range(1, 4):
+        g[3 - i][i - 1] = q * (-1) ** (i - 1)
+    g[n][0] = g[0][n] = -1 - q
+    g[n + 1][n + 1] = g[n + 2][n + 2] = 1
+    cp, bp = c, b
+    for i in range(p - 2):
+        cp, bp = mult(cp, c), mult(bp, b)
+    require(tr(f) == [[-x for x in row] for row in f] and tr(g) == g, "paired signs")
+    require(mult(f, c) == mult(b, f) and mult(g, b) == mult(c, g), "two intertwiners")
+    require(mult(g, f) == scale(mult(cp, c), -1), "first curvature")
+    require(mult(f, g) == scale(mult(bp, b), -1), "second curvature")
+    u, v = block(g, c, scale(bp, -1), f), block(f, scale(b, -1), cp, g)
+    require(not any(any(row) for row in mult(u, v) + mult(v, u)), "two zero products")
+    return [gaussian(a, p) for a in (f, g, u, v)]
+
+
+def primary_small(out):
+    for p in (5, 7):
+        m, key = p + 4, str(p)
+        for r in range(3, m // 2 + 1):
+            edges = [(2*i, 2*i + 1) for i in range(r)]
+            out["avoiding-" + key + "-" + str(r)] = sum(
+                all(x not in w or y not in w for x, y in edges)
+                for w in itertools.combinations(range(m), p))
+        extend = [0] * (m - 1)
+        for starts in itertools.combinations(range(m - 1), m // 2):
+            if all(j - i >= 2 for i, j in zip(starts, starts[1:])):
+                for i in starts:
+                    extend[i] += 1
+        out["extensions-" + key] = extend
+        reg = [[u, v, (u + 1 + p) - (u + 1)] for u, v in
+               itertools.product(range(p - 1), repeat=2) if u + v == p]
+        out["regular-" + key] = reg
+        # For the two pure ends and for just one pure end, report
+        # valuation, oriented pure side and (saving + zero rows - p).
+        extras = []
+        for d in range(p+1):
+            e = p - d
+            if (p + 3 - d) % 2 or not (p + 3 - e) % 2 or d == 0:
+                continue
+            for side in (0, 1, 2):
+                u = e if side == 2 else d
+                if u > p-2 or (side == 0 and e > p-2):
+                    continue
+                rows = u + int(side == 0)
+                gain = p - int(side == 0) - int(u != 1)
+                extras.append([d, side, gain + rows - p])
+        out["spare-" + key] = extras
+        out["flat-cap-" + key] = max(min(r, m-r) for r in range(2, m-1))
+        for sign in (-1, 1):
+            hist = [[0, 0] for x in range(m+1)]
+
+            def partition(left, hi, parts):
+                if all(parts.count(i) % 2 == 0 or sign * (-1) ** (i-1) == 1
+                       for i in range(1, p)):
+                    hist[m-left][int(p in parts)] += 1
+                for i in range(1, min(left, hi) + 1):
+                    partition(left - i, i, parts + [i])
+            partition(m, p, [])
+            out["quotients-" + key + "-" + str(sign)] = hist
+            if sign == -1:
+                require(all(row[1 - i % 2] == 0 for i, row in enumerate(hist)),
+                      "parity of residual strings")
+        for q in (0, 1, -1):
+            out["fiber-" + key + "-" + str(q)] = paired_matrix(p, q)
+
+
+def independent_small(out):
+    for p in (5, 7):
+        m, key = p + 4, str(p)
+        for r in range(3, (p + 3) // 2 + 1):
+            out["avoiding-" + key + "-" + str(r)] = sum(
+                choose(r, j) * (2 ** j) * choose(m - 2*r, p-j)
+                for j in range(r + 1))
+        # Leave one even-indexed vertex unmatched. Pair uniquely on each side.
+        out["extensions-" + key] = [
+            (m - 1 - i) // 2 if i % 2 == 0 else (i + 1) // 2
+            for i in range(m-1)]
+        out["regular-" + key] = [[p-v, v, m - 4] for v in range(p-2, 1, -1)]
+        # Pure side equal to P forces an even valuation; opposite side is odd.
+        extra = [[u, 0, u-1] for u in range(2, p-1, 2)]
+        extra += [[u, 1, u-1] for u in range(2, p-1, 2)]
+        extra += [[p-u, 2, max(1, u-1)] for u in range(1, p-1, 2)]
+        out["spare-" + key] = sorted(extra)
+        out["flat-cap-" + key] = (p+3) // 2
+        for sign in (-1, 1):
+            poly = [1] + [0] * m
+            for i in range(1, p):
+                exp = i if (i % 2 == (sign+1) // 2) else 2*i
+                for j in range(exp, m+1):
+                    poly[j] += poly[j-exp]
+            out["quotients-" + key + "-" + str(sign)] = [
+                [poly[i], poly[i-p] if i >= p else 0] for i in range(m+1)]
+        # Pivot out the p links of C (or B). The remaining block has two
+        # singleton pivots, one unit cross entry and the cross entry -1-q.
+        for q in (0, 1, -1):
+            bit = p + 3 + int(q != -1)
+            sym = 2 + (3 if q else 2)
+            out["fiber-" + key + "-" + str(q)] = [p-1, sym, bit, bit]
+
+
+def primary_spares(out):
+    for p in (5, 7):
+        key = str(p)
+        candidates = []
+        mixed = []
+        for d, k, l in itertools.product(range(1, p-1), range(3), range(p-1)):
+            v = p - d
+            u = d + k
+            if l > v or u > p - 2:
+                continue
+            if k:
+                saving = p - int(l > 0) - (2-k)
+                mixed.append(saving + u + int(l > 0) - p)
+                continue
+            if l and min(p-1, d+l) + l + 1 <= p:
+                # Duality would force at least the first min(3,v) zeros.
+                candidates.append([d, l, min(3, v)-l])
+        out["spare-plane-" + key] = candidates
+        out["spare-gain-" + key] = min(mixed)
+        out["split-two-" + key] = [x for x in candidates if x[0] % 2 == 0]
+        require(all(x[2] > 0 for x in candidates) and min(mixed) > 0, "dual spare cuts")
+        out["endpoint-" + key] = [[l, 2*l+2, (p-1)+(l+1)-l] for l in range(1, p-1)
+                                  if l + (l+1) + 1 <= p]
+        out["height-" + key] = max(l+1 for l in range(1, p-1) if 2*l <= p)
+        # Rank of the residual matrix on string tops after pivoting the long shift.
+        for t in (1, 2):
+            highest = 0
+            for a in itertools.product(range(2), repeat=1+2*t):
+                if sum(a[i+1] * a[i+1+t] for i in range(t)) % p:
+                    continue
+                u = [list(a[:t+1])] + [[x] + [0]*t for x in a[t+1:]]
+                highest = max(highest, gaussian(u, p))
+            out["spare-pivot-" + key + "-" + str(t)] = [highest, t+1]
+    counts = [0, 0, 0]
+    for perm in itertools.permutations(range(6)):
+        pos = perm.index(5)
+        if pos < 3:
+            continue
+        if pos == 5:
+            counts[0] += 1
+        else:
+            counts[1 + int(4 in perm[:5])] += 1
+    out["nested-substitutions"] = counts
+    out["enlargement"] = [min(i for i,j,k in itertools.product(range(9), range(8), range(5))
+                              if i+j+k == 18), len([j for j in range(1,14) if j>9 and j+2<=13])]
+
+
+def independent_spares(out):
+    for p in (5, 7):
+        key = str(p)
+        # Count by the second valuation. Here 1 <= l < v/2.
+        rows = [[p-v, j, (3 if v >= 3 else v) - j] for v in range(p-1, 1, -1)
+                for j in range(1, (v+1)//2)]
+        out["spare-plane-" + key] = rows
+        out["spare-gain-" + key] = 1
+        out["split-two-" + key] = [x for x in rows if (p-x[0]) % 2]
+        out["endpoint-" + key] = [[j-1, 2*j, p] for j in range(2, p//2+1)]
+        out["height-" + key] = 1 + p//2
+        # A single spare leaves one cross block zero. With two spares the
+        # two cross vectors may have disjoint support and give rank two.
+        out["spare-pivot-" + key + "-1"] = [1, 2]
+        out["spare-pivot-" + key + "-2"] = [2, 3]
+    out["nested-substitutions"] = [math.factorial(5), 2*math.factorial(4),
+                                    8*math.factorial(4)]
+    out["enlargement"] = [18-7-4, 4-(7-5)]
+
+
+def primary_flags(out):
+    # Forward paths. x,y are ranks on prefixes of lengths i,j.
+    for a in (5, 6):
+        b = 13-a
+
+        def admissible(i, j, x, y):
+            if i == 0 and j or i == 13 and j != 13:
+                return False
+            if x > b or y > a or x+y > min(i, j):
+                return False
+            if j+13-i-b < (3 if b < 8 else 2) or i+13-j-a < 3:
+                return False
+            r, t = a-i+x, b-j+y
+            if min(r, t) < 0:
+                return False
+            if x <= 1 and i-x > a-4 or y <= 1 and j-y > b-4:
+                return False
+            if r <= 1 and 13-i-r > b-5 or t <= 1 and 13-j-t > a-4:
+                return False
+            if 13-i == 2 and r == 0:
+                return False
+            if a == 5:
+                if j and not y:
+                    return False
+                if y == 2 and j > 6 or t == 2 and 13-j > 3:
+                    return False
+                if i >= 7 and r != (0, 0, 1, 1, 1, 2, 2)[13-i]:
+                    return False
+                if j >= 8 and t != (0, 1, 1, 2, 3, 3)[13-j]:
+                    return False
+            return True
+
+        states = {(0, 0, 0, 0): 1}
+        for step in range(26):
+            new = {}
+            for (i, j, x, y), count in states.items():
+                for side, extra in itertools.product((0, 1), repeat=2):
+                    row = (i+side, j+1-side, x+side*extra, y+(1-side)*extra)
+                    if max(row[:2]) <= 13 and admissible(*row):
+                        new[row] = new.get(row, 0)+count
+            states = new
+        out["flag-paths-" + str(a)] = states.get((13, 13, b, a), 0)
+
+
+def independent_flags(out):
+    # Start at the reversed top, keep numbers of kernel pivots. Use
+    # recursive continuation counts instead of propagating prefix counts.
+    for a in (5, 6):
+        b = 13-a
+        cache = {}
+
+        def ways(i, j, u, v):
+            entry = (i, j, u, v)
+            if entry in cache:
+                return cache[entry]
+            if u > b or v > a or i > 13 or j > 13:
+                return 0
+            if not i and j or i == 13 and j < 13:
+                return 0
+            if j-i > a-(2 if a == 5 else 3) or i-j > b-3:
+                return 0
+            r, t = i-u, j-v
+            if r > a or t > b or r > v or t > u:
+                return 0
+            if r < 2 and u >= b-4 or t < 2 and v >= a-3:
+                return 0
+            if u >= b-1 and r < 4 or v >= a-1 and t < 4:
+                return 0
+            if i >= 2 and r == 0:
+                return 0
+            if a == 5:
+                if j < 13 and v == 5:
+                    return 0
+                if v >= 3 and t <= 3 or t <= 2 and v >= 2:
+                    return 0
+                if i <= 6 and u != i-int(i >= 2)-int(i >= 5):
+                    return 0
+                if j <= 5 and v != int(j >= 2)+int(j == 5):
+                    return 0
+            if i+j == 26:
+                return int((u, v) == (b, a))
+            total = ways(i+1, j, u+1, v) + ways(i, j+1, u, v+1)
+            if r < v:
+                total += ways(i+1, j, u, v)
+            if t < u:
+                total += ways(i, j+1, u, v)
+            cache[entry] = total
+            return total
+        out["flag-paths-" + str(a)] = ways(0, 0, 0, 0)
+
+
+# Fixed regression targets for the semantic mutations. Neither solver reads these.
+TARGETS = {
+    "flag-paths-5": 3396,
+    "flag-paths-6": 125703840,
+    "after-5": [[5, 8, 1], [6, 7, 1]],
+    "after-7": [[5, 8, 1], [6, 7, 1]],
+    "avoiding-5-3": 36,
+    "avoiding-5-4": 16,
+    "avoiding-7-3": 52,
+    "avoiding-7-4": 16,
+    "avoiding-7-5": 0,
+    "before-5": [[5, 8, 1], [5, 8, 2], [6, 7, 1], [7, 6, 1]],
+    "before-7": [[5, 8, 1], [5, 8, 2], [6, 7, 1]],
+    "disjoint-rank": 6,
+    "endpoint-5": [[1, 4, 5]],
+    "endpoint-7": [[1, 4, 7], [2, 6, 7]],
+    "endpoint-needs": [5, 4, 3, 3],
+    "enlargement": [7, 2],
+    "error-17-7": [1, 8],
+    "error-17-8": [3, 7],
+    "error-17-9": [6, 6],
+    "error-19-7": [0, 9],
+    "error-19-8": [0, 9],
+    "error-19-9": [1, 8],
+    "error-23-7": [0, 9],
+    "error-23-8": [0, 9],
+    "error-23-9": [0, 9],
+    "error-29-7": [0, 9],
+    "error-29-8": [0, 9],
+    "error-29-9": [0, 9],
+    "extensions-5": [4, 1, 3, 2, 2, 3, 1, 4],
+    "extensions-7": [5, 1, 4, 2, 3, 3, 2, 4, 1, 5],
+    "fiber-5--1": [4, 5, 8, 8],
+    "fiber-5-0": [4, 4, 9, 9],
+    "fiber-5-1": [4, 5, 9, 9],
+    "fiber-7--1": [6, 5, 10, 10],
+    "fiber-7-0": [6, 4, 11, 11],
+    "fiber-7-1": [6, 5, 11, 11],
+    "flat-cap-5": 4,
+    "flat-cap-7": 5,
+    "frame-4": [4, 0],
+    "frame-5": [5, 0],
+    "height-5": 3,
+    "height-7": 4,
+    "image-5-7": 5,
+    "image-5-8": 6,
+    "image-6-8": 6,
+    "image-6-9": 6,
+    "letter-17": 6,
+    "letter-19": 3,
+    "letter-23": 3,
+    "letter-29": 1,
+    "middle-counts": [0, 2, 0, 0],
+    "middle-paths": [[4, 5, 2, 3, 1], [4, 5, 3, 3, 1]],
+    "nested-substitutions": [120, 48, 192],
+    "pair-rank-11": 10,
+    "pair-rank-17": 10,
+    "pair-rank-19": 10,
+    "pair-rank-23": 10,
+    "pair-rank-29": 10,
+    "pair-rank-5": 10,
+    "pair-rank-7": 10,
+    "pivot-cut": [1, 2],
+    "pivot-length": 6,
+    "pivot-min": 3,
+    "plane-margin": 2,
+    "prefix-5-1": [8, 5, 4],
+    "prefix-5-2": [7, 6, 4],
+    "prefix-6-1": [9, 4, 4],
+    "prefix-6-2": [8, 5, 4],
+    "primitive-monomials": 16,
+    "quotients-5--1": [[1, 0], [0, 0], [2, 0], [0, 0], [4, 0], [0, 1], [7, 0], [0, 2], [11, 0], [0, 4]],
+    "quotients-5-1": [[1, 0], [1, 0], [1, 0], [2, 0], [3, 0], [3, 1], [4, 1], [5, 1], [7, 2], [8, 3]],
+    "quotients-7--1": [[1, 0], [0, 0], [2, 0], [0, 0], [4, 0], [0, 0], [8, 0], [0, 1], [13, 0], [0, 2], [21, 0], [0, 4]],
+    "quotients-7-1": [[1, 0], [1, 0], [1, 0], [2, 0], [3, 0], [4, 0], [5, 0], [6, 1], [9, 1], [11, 1], [13, 2], [16, 3]],
+    "raw-17": 45,
+    "raw-19": 28,
+    "raw-23": 6,
+    "raw-29": 0,
+    "regular-5": [[2, 3, 5], [3, 2, 5]],
+    "regular-7": [[2, 5, 7], [3, 4, 7], [4, 3, 7], [5, 2, 7]],
+    "remaining-at-five": 4,
+    "residue-5": [2, 1, 3, 9],
+    "residue-6": [0, 3, 3, 18],
+    "retained-directions": 11,
+    "scalar-17": 3,
+    "scalar-19": 1,
+    "scalar-23": 1,
+    "scalar-29": 0,
+    "spare-5": [[2, 0, 1], [2, 1, 1], [2, 2, 2], [4, 2, 1]],
+    "spare-7": [[2, 0, 1], [2, 1, 1], [2, 2, 4], [4, 0, 3], [4, 1, 3], [4, 2, 2], [6, 2, 1]],
+    "spare-gain-5": 1,
+    "spare-gain-7": 1,
+    "spare-pivot-5-1": [1, 2],
+    "spare-pivot-5-2": [2, 3],
+    "spare-pivot-7-1": [1, 2],
+    "spare-pivot-7-2": [2, 3],
+    "spare-plane-5": [[1, 1, 2], [2, 1, 2]],
+    "spare-plane-7": [[1, 1, 2], [1, 2, 1], [2, 1, 2], [2, 2, 1], [3, 1, 2], [4, 1, 2]],
+    "split-at-seven": 2,
+    "split-two-5": [[2, 1, 2]],
+    "split-two-7": [[2, 1, 2], [2, 2, 1], [4, 1, 2]],
+    "switch-one": 13,
+    "switch-two": 13,
+    "trace-5": -48,
+    "trace-6": 360,
+    "trace-lifts": [[7, 1, 5], [6, 1, 7], [6, 2, 7], [6, 2, 7]],
+    "triple-rank-11": 6,
+    "triple-rank-17": 6,
+    "triple-rank-19": 6,
+    "triple-rank-23": 6,
+    "triple-rank-29": 6,
+    "triple-rank-5": 6,
+    "triple-rank-7": 6,
+    "unit-lift-degree": -9,
+    "wedge-five-types": [0, 32, 24],
+    "words-17": [[1, 1, 1, 17, 0], [2, 1, 0, 32, 1], [2, 1, 1, 32, 2], [2, 2, 1, 33, 0], [3, 1, 0, 47, 3], [3, 1, 1, 47, 4], [3, 2, 0, 48, 1], [3, 2, 1, 48, 2], [3, 3, 1, 49, 0]],
+    "words-19": [[1, 1, 1, 19, 0], [2, 1, 0, 36, 1], [2, 1, 1, 36, 2], [2, 2, 1, 37, 0]],
+    "words-23": [[1, 1, 1, 23, 0], [2, 1, 0, 44, 1], [2, 1, 1, 44, 2], [2, 2, 1, 45, 0]],
+    "words-29": [[1, 1, 1, 29, 0]],
+}
+
+
+def curved_validate(record):
+    require(sorted(record) == sorted(TARGETS), "field list")
+    for name, reference in TARGETS.items():
+        require(record[name] == reference, "incorrect " + name)
+
+
+def damage(value):
+    # Change the last scalar of a table, preserving the rest and its shape.
+    if isinstance(value, list):
+        return value[:-1] + [damage(value[-1])]
+    return value + 1
+
+
+def curved_controls(record):
+    reports = []
+    for name in sorted(TARGETS):
+        curved_validate(record)
+        saved = record[name]
+        record[name] = damage(saved)
+        expected = "incorrect " + name
+        try:
+            curved_validate(record)
+        except ValueError as err:
+            require(type(err) is ValueError and err.args == (expected,), "wrong diagnostic " + name)
+        else:
+            raise ValueError("accepted corruption " + name)
+        record[name] = saved
+        curved_validate(record)
+        reports.append(expected)
+    require(len(dict.fromkeys(reports)) == len(reports) >= 50, "distinct tests")
+    return reports
+
+
+def curved_certificate(which):
+    record = {}
+    if which == "primary":
+        primary_exterior(record)
+        primary_order(record)
+        primary_flags(record)
+        primary_transfer(record)
+        primary_small(record)
+        primary_spares(record)
+    elif which == "independent":
+        independent_exterior(record)
+        independent_order(record)
+        independent_flags(record)
+        independent_transfer(record)
+        independent_small(record)
+        independent_spares(record)
+    else:
+        raise ValueError("unknown route")
+    tests = curved_controls(record)
+    return {"checks": record, "controls": tests}
+
+
+def headline_certificate(alt):
+    """Arithmetic consequences of the analytic hypotheses, by characteristic.
+
+    Algebra rows give additive, additive even, product, product odd, product
+    even, duality, duality odd, and the last degrees for 30 and 32.
+    """
+    expected = {3: [24, 24, 24, 28, 24, 24, 32, 0, 0],
+                5: [26, 28, 28, 28, 28, 28, 32, 15, 14],
+                7: [26, 28, 28, 28, 30, 32, 32, 16, 14]}
+    algebra = {}
+    for p, row in expected.items():
+        if alt:
+            odd, even = (6 + 7, 7 + 7) if p >= 5 else (12, 12)
+            product_odd = 6 + 8
+            product_even = max(even, 7 + 8 if p >= 7 else 0)
+            pd_even = product_even + product_even % 2
+            cutoff = 14 if p >= 5 else 0
+            algebra[str(p)] = [2*x for x in (min(odd, even), even,
+                                min(product_odd, product_even), product_odd,
+                                product_even, pd_even, 16)] + [
+                                cutoff + int(p >= 5) + int(p >= 7), cutoff]
+        else:
+            algebra[str(p)] = row[:]
+    if alt:
+        covers = [2**5, 2*2**4, 2*10, 2*(5+5), 2*(7+5), 2**5, 5**2, 2*(1+5**2)]
+        degrees = [[p, 15 + 1, 14 * (p >= 23)] for p in TABLE_PRIMES if p >= 19]
+    else:
+        covers = [32, 32, 20, 20, 24, 32, 25, 52]
+        degrees = [[19, 16, 0], [23, 16, 14], [29, 16, 14], [31, 16, 14], [37, 16, 14]]
+    controls = {}
+    for tag, row, reference in [
+            ("cover", covers, [32, 32, 20, 20, 24, 32, 25, 52]),
+            ("degree", degrees, [[19, 16, 0]] + [[p, 16, 14] for p in TABLE_PRIMES[7:]])] + [
+            ("algebra_" + str(p), algebra[str(p)], expected[p]) for p in expected]:
+        for i, target in enumerate(reference):
+            change = row[i] + 1 if isinstance(target, int) else row[i][:-1] + [13]
+            control(controls, tag + "_" + str(i), row[i], change,
+                    lambda value: value == target)
+    return {"algebra": algebra, "cover": covers, "degrees": degrees, "controls": controls}
+
+
+def certificates(alt):
+    data = {
+        "headlines": headline_certificate(alt),
+        "degree": degree_certificate(not alt),
+        "ternary": ternary_certificate(ternary_independent if alt else ternary_primary),
+        "small": small_certificate(alt),
+        "paired": paired_certificate(not alt),
+        "curved": curved_certificate("independent" if alt else "primary"),
+    }
+    signed = data["degree"]["signed"]
+    require([len(row[2]) for row in signed["arrows"]] == [85, 85, 100], "weight arrow counts")
+    require([(L, a, b, count, margin) for L, a, b, count, margin, rows in signed["counts"]] ==
+            [(8, 6, 8, 364, 488), (8, 6, 9, 451, 103), (8, 7, 7, 82, 1554),
+             (8, 7, 8, 755, 202), (8, 8, 7, 170, 1509), (9, 7, 7, 345, 1374),
+             (9, 7, 8, 592, 299), (9, 8, 7, 855, 229)], "signed grid counts and margins")
+    return data
 
 
 def main(args):
@@ -4601,21 +8892,34 @@ def main(args):
     groups = record['controls']
     names = [name for group in groups.values() for name in group]
     counts = {key: len(group) for key, group in groups.items()}
-    require(len(names) == len(set(names)), 'duplicate check name')
+    added = []
+    for topic, data in record["certificates"].items():
+        added.extend(topic + "." + name for name in data["controls"])
+    names.extend(added)
+    require(len(names) == len(dict.fromkeys(names)), 'duplicate check name')
     require(counts == {'structural': 33, 'perturbations': 19, 'guards': 113},
             'named check inventory')
-    require(len(canonical(record)) == 22354, 'canonical length')
+    require(len(added) == 672, 'additional mutation count')
+    require(len(canonical(record)) == 229973, 'canonical length')
     require(digest(record) ==
-            '1d86f0231dda889be0ddbc273053fa36031bd2cb46d10793f5986b39b05c125e',
+            'cb751b58644901cc6abef574993a113791715662be0f26b184e1bc29aa882471',
             'canonical record regression')
     require(sum(record['cuts']) == 32768 and len(record['comparison']) == 42, 'case counts')
     require(record['bits'] == 9216 and record['weight_tests'] == 6530, 'coefficient counts')
     print('Rank five | exact finite checks')
     print('Betti rows | regression checks conditional on the analytic exclusions')
-    print('p             3  5  7 11 13 17 19 23 29 31 37+')
+    print('p             3  5  7 11 13 17 19 23+')
     for col, label in ((1, 'PD'), (2, 'General'), (3, 'PD odd D'),
-                       (4, 'PD even D'), (5, 'General odd')):
-        print(label.ljust(12), ' '.join('%2d' % row[col] for row in record['bounds']))
+                       (4, 'PD even D'), (5, 'General even')):
+        print(label.ljust(12), ' '.join('%2d' % row[col] for row in record['bounds'][:8]))
+    print('General | p >= 19, D <= 16 gives 30 | p >= 23, D <= 14 gives 32')
+    print('Cover | q = 5 gives 32 | PD q >= 4 gives 32 | PD q >= 3 at 3,5,7 gives 20 20 24')
+    print('PD D <= 3 gives 32 | D = 3 gives b1 >= 25 and total >= 52')
+    print('Flags | char   add even   unit odd even   PD odd   last D for 30 32')
+    for p, label in (('3', '3'), ('5', '5'), ('7', '0 or 7+')):
+        row = record['certificates']['headlines']['algebra'][p]
+        print('      ' + label.rjust(7), '%4d %4d   %4d %3d %4d   %2d %3d             %2s %2s' %
+              tuple(v or '-' for v in row))
     print('Cup trees 32040 | determinant insertions 25920 | shuffle paths 923')
     print('Flags 65520 (32768 of length 15) | comparison envelopes', len(record['comparison']))
     print('Koszul strands 729 | bit relations', record['bits'], '| weight tests', record['weight_tests'])
@@ -4632,7 +8936,13 @@ def main(args):
           *(r[3] for r in results['drop']))
     print('Named rejections | structural', counts['structural'], '| perturbations',
           counts['perturbations'])
-    print('Named regression guards', counts['guards'])
+    print('Named regression guards', counts['guards'], '| additional mutations', len(added))
+    grid = record['certificates']['degree']['signed']
+    print('Weight arrows', *(len(row[2]) for row in grid['arrows']))
+    for limit in (8, 9):
+        cells = [row for row in grid['counts'] if row[0] == limit]
+        print('Degree grid', limit, '| tuples', sum(row[3] for row in cells),
+              '| minimum margin', min(row[4] for row in cells))
     print('Canonical JSON bytes', len(canonical(record)))
     print('Canonical JSON SHA-256', digest(record))
     print('PASS')
