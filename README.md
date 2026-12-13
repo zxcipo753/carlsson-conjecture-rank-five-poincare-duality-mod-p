@@ -2,7 +2,7 @@
 
 **Qian Peng** ([ORCID](https://orcid.org/0009-0009-2486-2485), corresponding author, [qianpeng@student.unimelb.edu.au](mailto:qianpeng@student.unimelb.edu.au)) and **Peiwei Wu** ([ORCID](https://orcid.org/0009-0008-3096-1669))
 
-Preprint | December 13, 2026 | Version 4.0.0 | [Paper](main.pdf) | [LaTeX source](main.tex) | [Repository](https://github.com/zxcipo753/carlsson-conjecture-rank-five-poincare-duality-mod-p) | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)
+Preprint | December 14, 2026 | Version 5.0.0 | [Paper](main.pdf) | [LaTeX source](main.tex) | [Repository](https://github.com/zxcipo753/carlsson-conjecture-rank-five-poincare-duality-mod-p) | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)
 
 ## Main results
 
@@ -24,29 +24,33 @@ For an almost free action on a nonempty finite CW complex, use the **rational** 
 
 ### Free elementary abelian actions
 
-**Theorem B.** Suppose $G=(\mathbb Z/p)^5$ acts freely and continuously on a nonempty connected finite CW complex or closed connected topological manifold $X$ with mod-$p$ Poincaré duality. Then $b_{\mathbb F_p}(X)\ge32$ for **every prime $p\ge17$**. This includes closed connected $\mathbb F_p$-orientable manifolds. The proof allows a nontrivial action on cohomology, requires no cellular quotient and imposes no dimension or formality condition.
+**Theorem B.** Suppose $G=(\mathbb Z/p)^5$ acts freely and continuously on a nonempty connected finite CW complex or closed connected topological manifold $X$ with mod-$p$ Poincaré duality. Then $b_{\mathbb F_p}(X)\ge32$ for **every prime $p\ge11$**. This includes closed connected $\mathbb F_p$-orientable manifolds. The proof allows a nontrivial action on cohomology, requires no cellular quotient and imposes no dimension or formality condition.
 
-For $p\ge7$ the same conclusion follows if $3l-2<p$, where $J$ is the augmentation ideal of $\mathbb F_pG$ and
+Together with [VandeBogert's result in characteristic two](https://arxiv.org/abs/2607.22844v3), this gives the sharp bound 32 at $p=2$ and every prime $p\ge11$. At seven the duality bound is 24 in both parities.
+
+For $p\ge7$ the short comparison also gives 32 if $3l-2<p$, where $J$ is the augmentation ideal of $\mathbb F_pG$ and
 
 $$
 l=\sum_d\min\{a\ge0:J^a H^d(X;\mathbb F_p)=0\}.
 $$
 
-The sum satisfies $l\ge6$ without a restriction on $p$ relative to $l$.
+The sum satisfies $l\ge6$ unconditionally, so this criterion is subsumed by Theorem B.
 
 **Theorem 1.2** gives the following bounds for $b_{\mathbb F_p}(X)$.
 
 | Prime $p$ | 3 | 5 | 7 | 11 | 13 | 17 | 19 | $\ge23$ |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|
-| With duality | 18 | 18 | 22 | 28 | 28 | 32 | 32 | 32 |
+| With duality | 18 | 18 | 24 | 32 | 32 | 32 | 32 | 32 |
 | General | 18 | 18 | 22 | 26 | 28 | 28 | 28 | 28 |
-| With duality, odd $D$ | 18 | 18 | 22 | 28 | 30 | 32 | 32 | 32 |
-| With duality, even $D$ | 20 | 20 | 24 | 28 | 28 | 32 | 32 | 32 |
+| With duality, odd $D$ | 18 | 18 | 24 | 32 | 32 | 32 | 32 | 32 |
+| With duality, even $D$ | 20 | 20 | 24 | 32 | 32 | 32 | 32 | 32 |
 | General, even $D$ | 18 | 18 | 22 | 28 | 28 | 28 | 30 | 30 |
 
 The general bound is 30 for $p\ge19$ and $D\le16$, and 32 for $p\ge23$ and $D\le14$. All general estimates for $p\ge11$ include disconnected nonempty spaces. At three the proof works directly in rank five.
 
-With duality, total 28 at eleven still allows $(7,7)$ at even top and $(6,8)$ at odd top. Both paired models descend to one exterior state. At thirteen, 28 requires even top and 30 is the first remaining odd total. At five and seven, with odd-dimensional duality and $m=b_{\mathbb F_p}(X)/2=p+4$, the common curved types $(p+4)$, $(p+3,1)$ and $(p+2,1,1)$ are excluded. The type $(p+2,2)$ cannot split into separate long and short blocks. These restrictions do not establish existence of actions at the remaining totals.
+At thirteen the ordered ranks and an exterior square exclude a second even cycle at odd top. At even top a least odd homology class gives a vanishing in a six-dimensional bundle. At eleven the paired comparison retains both possible nonlinear corrections at odd total 28 and excludes the even cut $(4,9)$ and the descended odd cuts $(5,9),(6,8)$.
+
+The remaining curved cases at eleven and seven use the actual degree order of the even and odd generators. A length-four complex gives constant rank. A perfect alternating form $K_A:A^*\to A$ on the kernel of the symmetric arrow then makes the fourth exterior power of the first connection impossible in ranks four and six. This excludes all twelve rank and partition choices at eleven and all six at seven.
 
 ### Covering classes
 
@@ -75,38 +79,42 @@ Thus one parity alone gives 32. Measure $D$ after shifting the lowest fiber degr
 
 - **Part I** compares the two ends of the ordered labels. An exterior quotient keeps the fourth power in characteristic three. In rank ten at five the Pfaffian identities would give a projective line of squares. The degree-fourteen calculation includes all three integer weight tables.
 - **Part II** transfers the binary chain map from singular cochains and passes from rational to prime-field Betti numbers for almost free actions.
-- **Part III** uses doubled polynomial presentations, the cyclic coordinate and bounds on words in the comparison of products. The general estimates use the linear test after descent. The paired argument uses a skew-adjoint change, a fourth connection lifted on two copies and a form on quotient strings.
+- **Part III** constructs the cyclic comparison. The arguments without duality use the two ends of the ordered flag and a linear test after descent. For the duality bounds, the five final sections treat the tenth-power error at eleven, the exterior obstruction at thirteen, the remaining descended cuts at eleven, the merged order on the two parities, and the inverse pairings and alternating form. The proof of Theorems B and 1.2 closes Part III.
 - **Part IV** proves the covering criteria by contraction into cyclic norm images, treats characteristic two, and separates the remaining cases from the finite calculations.
 
 The weight arrays originate in [the rational rank-five paper](https://doi.org/10.5281/zenodo.25139448). The cyclic comparison and the norm estimate for a plane build on [the rank-four paper](https://doi.org/10.5281/zenodo.25138882).
 
 ## Reproducing the finite calculations
 
-The [standalone verifier](verify_carlsson_rank5_pd.py) uses the standard library of Python 3.8 or later. All six invocations produce byte-identical standard output.
+The [standalone verifier](verify_carlsson_rank5_pd.py) uses the standard library of Python 3.8 or later. Omitting the mode is equivalent to `--mode default`. The following runs give byte-identical output.
 
 ```sh
 python3 -W error -I -B verify_carlsson_rank5_pd.py
-python3 -W error -I -B -O verify_carlsson_rank5_pd.py
+python3 -W error -I -B verify_carlsson_rank5_pd.py --mode default
 python3 -W error -I -B verify_carlsson_rank5_pd.py --mode primary
 python3 -W error -I -B verify_carlsson_rank5_pd.py --mode independent
-python3 -W error -I -B -O verify_carlsson_rank5_pd.py --mode primary
-python3 -W error -I -B -O verify_carlsson_rank5_pd.py --mode independent
+python3 -O -W error -I -B verify_carlsson_rank5_pd.py
+python3 -OO -W error -I -B verify_carlsson_rank5_pd.py
 ```
 
-The default run compares the complete sorted-key compact ASCII JSON records byte for byte. Each individual mode checks their fixed length and SHA-256 digest. The routes use independent reductions for the cut, sign, incidence, contraction and weight calculations and share some finite model tests.
+Invalid arguments give a usage message on standard error and exit status 2. The default mode compares the full merged-order certificates and the sorted-key compact ASCII JSON records of both routes. Each mode checks the canonical record against its fixed byte count and SHA-256 digest. Large word and walk arrays enter the JSON by digest. The routes use different reductions for selected cut, sign, incidence, contraction and weight calculations and share some finite model tests.
 
 The verifier checks the three weight arrays with denominators 210, 45 and 130, every allowed arrow, and the margins for all 1,822 and 1,792 tuples in the two degree ranges. Other checks include the rank-eight determinant of absolute value 256, alternating-form identities, word calculations, the scalar divided-difference and common-translation identities used in the two-copy argument, curved block examples and covering profiles. The uniform calculation at 19 assumes $A^6Z=0$ on both kernels. The one-sided argument uses $A^7Z=0$ and $A^6T'=0$ with the second input in $T'$.
 
-The printed bounds are regression checks conditional on the analytic exclusions. The paper proves the geometric and homological implications, including the bundle and transfer arguments. The negative controls include 33 structural inputs, 19 perturbations, 113 regression guards and 672 additional mutations. Each rejection requires its designated diagnostic.
+For the descended cases, the program checks the two tail coefficients, signed permutations giving $720\equiv5\pmod{13}$, path lengths, positive losses and divided sums. The proof at thirteen uses exterior operations independently of the trace.
+
+The reflected words are paired with the twelve choices at eleven and the six at seven. The program checks the resulting finite branches, walks and balanced interval patterns. Eleven field models test the matrix identities. Where the correction applies, a direct formula and a recursion calculate $K_A$ in four charts. Exterior basis computations test symplectic contraction in ranks four and six.
+
+The printed bounds are regression checks conditional on the analytic exclusions. The paper proves the bundle, transfer and topological arguments. The controls comprise 33 structural inputs, 19 perturbations, 113 regression guards, 672 additional mutations and 124 named negative controls for the merged order and its algebraic tests. Each rejection requires its designated diagnostic.
 
 ```text
 Rank five | exact finite checks
 Betti rows | regression checks conditional on the analytic exclusions
 p             3  5  7 11 13 17 19 23+
-PD           18 18 22 28 28 32 32 32
+PD           18 18 24 32 32 32 32 32
 General      18 18 22 26 28 28 28 28
-PD odd D     18 18 22 28 30 32 32 32
-PD even D    20 20 24 28 28 32 32 32
+PD odd D     18 18 24 32 32 32 32 32
+PD even D    20 20 24 32 32 32 32 32
 General even 18 18 22 28 28 28 30 30
 General | p >= 19, D <= 16 gives 30 | p >= 23, D <= 14 gives 32
 Cover | q = 5 gives 32 | PD q >= 4 gives 32 | PD q >= 3 at 3,5,7 gives 20 20 24
@@ -128,8 +136,16 @@ Named regression guards 113 | additional mutations 672
 Weight arrows 85 85 100
 Degree grid 8 | tuples 1822 | minimum margin 103
 Degree grid 9 | tuples 1792 | minimum margin 229
-Canonical JSON bytes 229973
-Canonical JSON SHA-256 cb751b58644901cc6abef574993a113791715662be0f26b184e1bc29aa882471
+Odd 28 tail at 11 6 6 | trace at 13 720 mod 13 = 5
+Descended losses at 11 | even, pivot, unit 2 2 1
+p = 11 | words 16384 | tuples 196608 | branches 1179648 | uncovered 0
+       | walks 3220 | balanced intervals 340
+p = 7 | words 1024 | tuples 6144 | branches 46080 | uncovered 0
+       | walks 1100 | balanced intervals 104
+Field models 11 | four charts | contraction ranks 4 6
+Merged order | named negative controls 124
+Canonical JSON bytes 236957
+Canonical JSON SHA-256 d7fb537493c9e570c0a4116d186dca0eab21560bb34c6551ce444f9621665a2b
 PASS
 ```
 
