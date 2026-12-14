@@ -1,6 +1,6 @@
 """Exact finite calculations for rank five. Python 3.8 or later.
 
-The routes share finite model checks. They use different reductions for
+The routes share finite model and partition tests. They use different reductions for
 selected cut, coefficient, matrix and incidence calculations. The Betti rows encode
 the analytic exclusions in the paper. Named regression guards test predicates
 directly. Structural tests supply inadmissible inputs. Perturbations include
@@ -12,6 +12,11 @@ import itertools
 import json
 import math
 import sys
+from bisect import bisect_left
+from collections import Counter
+from fractions import Fraction
+from functools import lru_cache
+from itertools import combinations, combinations_with_replacement, permutations, product
 
 
 class Counts(dict):
@@ -8807,16 +8812,17 @@ def headline_certificate(alt):
     Algebra rows give additive, additive even, product, product odd, product
     even, duality, duality odd, and the last degrees for 30 and 32.
     """
-    expected = {3: [24, 24, 24, 28, 24, 24, 32, 0, 0],
-                5: [26, 28, 28, 28, 28, 28, 32, 15, 14],
+    expected = {3: [26, 28, 28, 28, 28, 32, 32, 0, 0],
+                5: [26, 28, 28, 28, 28, 32, 32, 15, 14],
                 7: [26, 28, 28, 28, 30, 32, 32, 16, 14]}
     algebra = {}
     for p, row in expected.items():
         if alt:
-            odd, even = (6 + 7, 7 + 7) if p >= 5 else (12, 12)
+            odd, even = 6 + 7, 7 + 7
             product_odd = 6 + 8
             product_even = max(even, 7 + 8 if p >= 7 else 0)
-            pd_even = product_even + product_even % 2
+            # Paired ranks agree. The primitive argument eliminates (7,7).
+            pd_even = 2 * (7 + 1)
             cutoff = 14 if p >= 5 else 0
             algebra[str(p)] = [2*x for x in (min(odd, even), even,
                                 min(product_odd, product_even), product_odd,
@@ -9578,6 +9584,8 @@ def merged_checks(alt):
 
 
     def prod(a, b, p):
+        if not alt and b:
+            return profile_mul(a, b, p)
         columns = tr(b)
         return [[sum(x * y for x, y in zip(row, col)) % p for col in columns]
                 for row in a]
@@ -10215,9 +10223,24 @@ def merged_checks(alt):
             # Construct the odd list by duality and count strict degree comparisons.
             e = [2 * i for i in range(2 * m) if word[i] == 0]
             o = [4 * m - 1 - x for x in reversed(e)]
-            phi = [sum(x < y for x in e) for y in o]
-            psi = [sum(y < x for y in o) for x in e]
+            phi = [bisect_left(e, y) for y in o]
+            psi = [bisect_left(o, x) for x in e]
         return e, o, phi, psi
+
+
+    @lru_cache(maxsize=2)
+    def support_tables(p):
+        # Test every possible degree pair once. Bytes.translate then evaluates
+        # all target positions of a word at once, retaining the full support.
+        tables = {}
+        for x in range(4 * (p + 4)):
+            allowed = bytearray(256)
+            for y in range(1 - x % 2, 4 * (p + 4), 2):
+                entry = p * (x - y + 1)
+                require(entry % 2 == 0 and (x > y) == (entry >= 2 * p), 'strict support')
+                allowed[y] = int(entry >= 2 * p)
+            tables[x] = bytes(allowed)
+        return tables
 
 
     def validate_word(p, word, data, alt):
@@ -10246,16 +10269,16 @@ def merged_checks(alt):
                 a += 1
             require((not a or psi[a - 1] <= b) and (not b or phi[b - 1] <= a), 'common prefix')
         for source, target, cut, other in ((o, e, phi, psi), (e, o, psi, phi)):
+            if not alt:
+                tables, labels = support_tables(p), bytes(target)
             for t, bound in enumerate(cut):
                 # If this column is the first nonzero column in this orientation,
                 # every earlier opposite input has image in its zero prefix.
                 require(not bound or other[bound - 1] <= t, 'first column chronology')
                 x = source[t]
                 if not alt:
-                    for idx, y in enumerate(target):
-                        entry = p * (x - y + 1)
-                        require(entry % 2 == 0 and ((idx < bound) == (entry >= 2 * p))
-                                and (x > y) == (idx < bound), 'strict support')
+                    require(labels.translate(tables[x]) == b'\x01' * bound + bytes(m-bound),
+                            'strict support')
                 else:
                     # Each support is an interval. Check both endpoints and
                     # popcount of the interval via the opposite signed differences.
@@ -10291,6 +10314,21 @@ def merged_checks(alt):
         groups = [[b for b in branch if b[:3] == key] for key in keys]
         require(all(groups), 'all shapes and ranks')
         visits = [0] * len(keys)
+        # The branch tests factor into conditions on the word, on the
+        # midpoint, and on the branch alone. Keep the complete product record.
+        tags = set()
+        blocks = []
+        for group in groups:
+            block = bytearray()
+            for case in group:
+                tag = case[6]
+                tags.add(tag)
+                if tag == 'joint':
+                    x, y, u, v = case[7]
+                    require(max(x+u, y+v) <= p-1, 'joint cutoff per word')
+                block.append(route[tag])
+            blocks.append(bytes(block))
+        tails = {}
         for mask, word in masks(m, alt):
             data = support(p, word, alt)
             i, j = validate_word(p, word, data, alt)
@@ -10304,25 +10342,20 @@ def merged_checks(alt):
             # positions obey this one monotone dual bound (including equality).
             for x, y in zip(e, reversed(o)):
                 require(x + y <= 4 * m - 1 and 2 * p > 12, 'paired degree order')
-            dims = {pair: coisotropy(*pair, i, j, alt) for pair in PAIRS[p]}
+            if 'kernel' in tags:
+                require(psi[-1] <= m-1 and psi[0] == 0, 'unit for kernel route')
+            if 'ternary' in tags:
+                require(psi[0] == 0 and e[0] < o[0], 'original unit for ternary')
+            if 'joint' in tags:
+                require(e[m-i] + o[i-1] == 4*m-1, 'joint cutoff per word')
+            if (i, j) not in tails:
+                dims = {pair: coisotropy(*pair, i, j, alt) for pair in PAIRS[p]}
+                tails[i, j] = tuple(bytes(dims[r, s]) + block
+                                    for (r, s, spare), block in zip(keys, blocks))
             row = bytearray(word + phi + psi + [i, j])
-            for z, ((r, s, spare), group) in enumerate(zip(keys, groups)):
-                first, second, impossible = dims[r, s]
-                row.extend((first, second, impossible))
-                for record in group:
-                    tag = record[6]
-                    if tag == 'kernel':
-                        # In the odd-first chart E=P lies in the first m-1
-                        # odd labels. All pure additions have positive shift power.
-                        require(psi[-1] <= m - 1 and psi[0] == 0, 'unit for kernel route')
-                    elif tag == 'ternary':
-                        require(psi[0] == 0 and e[0] < o[0], 'original unit for ternary')
-                    elif tag == 'joint':
-                        x, y, u, v = record[7]
-                        require(max(x + u, y + v) <= p - 1 and
-                                e[m - i] + o[i - 1] == 4 * m - 1, 'joint cutoff per word')
-                    row.append(route[tag])
-                    visits[z] += 1
+            for z, block in enumerate(tails[i, j]):
+                row.extend(block)
+                visits[z] += len(block) - 3
             rows[mask] = bytes(row)
         require(all(rows) and sum(totals) == count, 'all words')
         require(visits == [count * len(g) for g in groups], 'complete product coverage')
@@ -10656,10 +10689,1275 @@ def merged_checks(alt):
     return data, dict(summary=report, controls=names, contractions=digest(data['contractions']))
 
 
+# Exterior powers, unit primitives and paired profiles at small primes
+
+def profile_partitions(n, cap):
+    if n == 0:
+        yield ()
+    else:
+        for i in range(min(n, cap), 0, -1):
+            for rest in profile_partitions(n - i, i):
+                yield (i,) + rest
+
+
+@lru_cache(maxsize=32)
+def profile_parts(n):
+    return tuple(profile_partitions(n, n))
+
+
+@lru_cache(maxsize=16000)
+def power_rank(shape, j):
+    return sum(max(0, size - j) for size in shape)
+
+
+@lru_cache(maxsize=12000)
+def orth(shape, sign, exempt=0):
+    return all(i == exempt or t % 2 == 0 or (-1) ** (i - 1) == sign
+               for i, t in Counter(shape).items())
+
+
+def fits(a, b):
+    return len(a) <= len(b) and all(x <= y for x, y in zip(a, b))
+
+
+@lru_cache(maxsize=2500)
+def ranks(shape):
+    return tuple(power_rank(shape, j) for j in range(24))
+
+
+def extension(big, sub, quo):
+    if sum(big) != sum(sub) + sum(quo) or not fits(sub, big) or not fits(quo, big):
+        return False
+    b, u, v = ranks(big), ranks(sub), ranks(quo)
+    for j in range(1, big[0]):
+        if b[j] < u[j] + v[j]:
+            return False
+        for i in range(j + 1):
+            if b[j] > u[i] + v[j - i]:
+                return False
+    return True
+
+
+@lru_cache(maxsize=700)
+def candidates(big):
+    m = sum(big)
+    small = tuple(tuple(a for a in profile_parts(k) if fits(a, big)) for k in range(m + 1))
+    out = set()
+    for k in range(m // 2 + 1):
+        for sub in small[k]:
+            for quo in small[m - k]:
+                if extension(big, sub, quo):
+                    out.add((sub, quo))
+                    out.add((quo, sub))
+    return tuple(sorted(out))
+
+
+@lru_cache(maxsize=1000)
+def options(shape, p, sign):
+    return tuple((sub, quo) for sub, quo in candidates(shape)
+                 if (not sub or sub[0] <= p) and
+                 (not sign or (orth(sub, -sign, p) and orth(quo, sign))))
+
+
+def descent(p, m, left, right):
+    if max(left[0], right[0]) > p:
+        return False
+    if min(left[0], right[0]) < p:
+        return True
+    return (p == 7 and m <= 13) or (p == 5 and m == 9)
+
+
+def comp_test(p, left, right, a, b):
+    kp, ip = a
+    kq, iq = b
+    # Every power of the composite factors through the image on each side.
+    for j in range(max(left[0], right[0]) + 1 - p):
+        if max(power_rank(left, j + p), power_rank(right, j + p)) > min(
+                power_rank(ip, j), power_rank(iq, j)):
+            return False
+    for ambient, opp, kernel, image in ((left, right, kp, iq),
+                                        (right, left, kq, ip)):
+        tail = tuple(t - p for t in ambient if t > p)
+        if not fits(tail, image):
+            return False
+        common = sum(image) - power_rank(opp, p)
+        if common < 0 or common > sum(kernel):
+            return False
+        if sum(kernel) > common and opp[0] < p:
+            return False
+        # Common subspace is also a submodule. Use the rowwise intersection.
+        if common > sum(min(x, y) for x, y in zip(kernel, image)):
+            return False
+    return True
+
+
+@lru_cache(maxsize=700)
+def by_submodule(shape):
+    ans = {}
+    if not shape:
+        return {(): ((),)}
+    for sub, quo in candidates(shape):
+        ans.setdefault(sub, []).append(quo)
+    return {sub: tuple(v) for sub, v in ans.items()}
+
+
+@lru_cache(maxsize=72000)
+def filtered(shape, bottom, top):
+    # Reversing an extension and dualizing keeps the same power inequalities.
+    out = set()
+    for middle in by_submodule(shape).get(top, ()):
+        out.update(by_submodule(middle).get(bottom, ()))
+    return frozenset(out)
+
+
+def mixed_bounds(p, j, a, left, right, ip, iq):
+    u, v = left[p+a], right[p+a]
+    x, y = ip[j+a], iq[p-j+a]
+    low = max(u, v, x, y, u+v-min(x, y), x+y-min(u, v))
+    return low, u+v+x+y
+
+
+def graph_possible(p, j, left, right, kp, kq, ip, iq, odd):
+    u = cut_shape(kp, p-j)
+    v = cut_shape(kq, j)
+    h = sum(left) - sum(u) - sum(v)
+    if h < 0 or (odd and j % 2 == 0 and h % 2):
+        return False
+    data = ranks(left), ranks(right), ranks(ip), ranks(iq)
+    lo, hi = mixed_bounds(p, j, 0, *data)
+    if not lo <= h <= hi:
+        return False
+    space = filtered(left, u, v).intersection(filtered(left, v, u))
+    if left != right:
+        space = space.intersection(filtered(right, v, u), filtered(right, u, v))
+    if not space:
+        return False
+    end = max(0, left[0]-p, right[0]-p, (ip[0]-j if ip else 0),
+              (iq[0]-p+j if iq else 0))
+    for g in space:
+        if (g and g[0] > end) or (odd and not orth(g, (-1) ** (j+1))):
+            continue
+        rg = ranks(g)
+        for a in range(1, end):
+            lo, hi = mixed_bounds(p, j, a, *data)
+            if rg[a] < lo or rg[a] > hi:
+                break
+        else:
+            return True
+    return False
+
+
+def all_splits(p, left, right, kp, kq, ip, iq, odd):
+    for j in range(1, p):
+        if not graph_possible(p, j, left, right, kp, kq, ip, iq, odd):
+            return False
+    return True
+
+
+def regular_ok(p, m, u, v, both):
+    if min(u, p-1) + min(v, p-1) > m-4:
+        return False
+    if both:
+        if u + v != p or u < 1:
+            return False
+        return m >= (p + 5 + max(u, v) if v else 2*p + 3)
+    return True
+
+
+def start_ok(p, m, even, h, g):
+    if even:
+        return 2 * min(h, p-1) <= m-4
+    return h >= p or h + min(g, p-1) <= m-4
+
+
+@lru_cache(maxsize=8192)
+def cut_shape(shape, length):
+    return tuple(min(x, length) for x in shape)
+
+
+@lru_cache(maxsize=32768)
+def intersection_bound(left, right):
+    return sum(min(x, y) for x, y in zip(left, right))
+
+
+def image_fits(p, ambient, image):
+    # Containment of the p-th image implies all of its power-rank bounds.
+    return fits(tuple(t - p for t in ambient if t > p), image)
+
+
+def rank_groups(shape, p, sign):
+    """At odd top both ambient partitions coincide. Group by image size."""
+    groups = {}
+    for kernel, image in options(shape, p, sign):
+        if image_fits(p, shape, image):
+            groups.setdefault(sum(image), []).append((kernel, image))
+    return groups
+
+
+@lru_cache(maxsize=2000)
+def even_options(shape, p):
+    return frozenset(options(shape, p, 0))
+
+
+def rank_pairs(p, even, left, right):
+    if even:
+        common = even_options(left, p) & even_options(right, p)
+        groups = {}
+        for pair in sorted(common):
+            groups.setdefault(sum(pair[1]), []).append(pair)
+        for r, group in groups.items():
+            yield r, r, zip(group, group)
+    else:
+        image_p = rank_groups(left, p, -1)
+        image_q = rank_groups(right, p, 1)
+        for s, first in image_p.items():
+            for r, second in image_q.items():
+                yield r, s, product(first, second)
+
+
+@lru_cache(maxsize=8000)
+def cut_sizes(p, kernel):
+    return tuple(sum(cut_shape(kernel, i)) for i in range(1, p))
+
+
+def room_for_middle(p, kp, kq, available):
+    # The pure intersections must leave at least the larger curvature rank.
+    for x, y in zip(reversed(cut_sizes(p, kp)), cut_sizes(p, kq)):
+        if x + y > available:
+            return False
+    return True
+
+
+def ranked(p, m, even, left, right):
+    desc = descent(p, m, left, right)
+    if desc and m < 14:
+        return ()
+    if even:
+        if m % 2 or not orth(left, 1) or not orth(right, -1):
+            return ()
+    elif left != right or (p == 5 and m == 9 and left not in (
+            (6, 3), (6, 2, 1), (6, 1, 1, 1), (7, 2))):
+        return ()
+    lo = power_rank(left, p)
+    hi = power_rank(right, p)
+    ok = []
+    minimum = max(lo, hi)
+    for r, s, pairs in rank_pairs(p, even, left, right):
+        if s == m or min(r, s) < max(lo, hi) or r + s > m + min(lo, hi):
+            continue
+        if desc and (r + s != m or (even and r < 7) or
+                     (not even and (r < 6 or s < 8 or s % 2))):
+            continue
+        if p == 7 and ((m == 12 and even) or (m <= 13 and left[0] == 8)) and r + s < m:
+            continue
+        if (len(left) == 1 or len(right) == 1) and not regular_ok(
+                p, m, m-s, m-r, not even):
+            continue
+        for (kp, ip), (kq, iq) in pairs:
+            # Retain the rank pair once one witness passes all tests.
+            if (r-hi > intersection_bound(kp, iq) or s-lo > intersection_bound(kq, ip)):
+                continue
+            if not room_for_middle(p, kp, kq, m-minimum):
+                continue
+            if not all_splits(p, left, right, kp, kq, ip, iq, not even):
+                continue
+            if comp_test(p, left, right, (kp, ip), (kq, iq)):
+                ok.append((r, s))
+                break
+    return tuple(sorted(ok))
+
+
+def reflected(first, even):
+    return first + ''.join(x if even else ('E' if x == 'O' else 'O')
+                           for x in reversed(first))
+
+
+def word_key(word):
+    bal = 0
+    low = 0
+    high = 0
+    runs = 0
+    prev = ''
+    for x in word:
+        bal += 1 if x == 'E' else -1
+        if bal < low:
+            low = bal
+        elif bal > high:
+            high = bal
+        runs += int(x != prev)
+        prev = x
+    return -low, high, runs
+
+
+def start_key(word):
+    h = word.index("O")
+    g = len(word) - h - len(word[h:].lstrip("O"))
+    return word_key(word) + (h, g)
+
+
+@lru_cache(maxsize=16)
+def hist(m, even):
+    counter = Counter()
+    if even:
+        if m % 2:
+            return ()
+        for rest in combinations(range(1, m), m // 2 - 1):
+            es = (0,) + rest
+            first = ''.join('E' if i in es else 'O' for i in range(m))
+            counter[start_key(reflected(first, True))] += 1
+    else:
+        for tail in product('EO', repeat=m - 1):
+            counter[start_key(reflected('E' + ''.join(tail), False))] += 1
+    return tuple(sorted(counter.items()))
+
+
+@lru_cache(maxsize=4096)
+def word_count(p, m, even, r, s, desc):
+    return sum(t for (x, y, runs, h, g), t in hist(m, even)
+               if x <= m - r and y <= m - s and (not desc or runs >= 6)
+               and start_ok(p, m, even, h, g))
+
+
+@lru_cache(maxsize=16)
+def capacity_histogram(m, even):
+    """Generate first halves by binary masks, then match to earlier targets."""
+    counts = Counter()
+    to_word = str.maketrans('01', 'EO')
+    exchange = str.maketrans('EO', 'OE')
+    for mask in range(1 << (m-1)):
+        first = 'E' + format(mask, '0%db' % (m-1)).translate(to_word)
+        if even and 2 * first.count('E') != m:
+            continue
+        back = first[::-1]
+        word = first + (back if even else back.translate(exchange))
+        runs = [sum(1 for _ in block) for _, block in itertools.groupby(word)]
+        r, s = word_rank(word)
+        counts[r, s, len(runs), runs[0], runs[1]] += 1
+    return tuple(counts.items())
+
+
+@lru_cache(maxsize=64)
+def matching_capacities(p, m, even, desc):
+    # Two suffix sums turn exact matching sizes into simultaneous lower bounds.
+    grid = [[0] * (m+2) for _ in range(m+2)]
+    for (r, s, n, h, g), count in capacity_histogram(m, even):
+        if desc and n < 6:
+            continue
+        loss = 2 * min(h, p-1) if even else (h + min(g, p-1) if h < p else 0)
+        if loss <= m-4:
+            grid[r][s] += count
+    for i in reversed(range(m+1)):
+        for j in reversed(range(m+1)):
+            grid[i][j] += grid[i+1][j] + grid[i][j+1] - grid[i+1][j+1]
+    return grid
+
+
+def matching_count(p, m, even, r, s, desc):
+    return matching_capacities(p, m, even, desc)[r][s]
+
+
+def rows(p, m, even, count_words):
+    for left in profile_parts(m):
+        if even and (m % 2 or not orth(left, 1)):
+            continue
+        for right in (profile_parts(m) if even else (left,)):
+            desc = descent(p, m, left, right)
+            for r, s in ranked(p, m, even, left, right):
+                count = count_words(p, m, even, r, s, desc)
+                if count:
+                    flag = 'D' if desc else ('F' if max(left[0], right[0]) <= p
+                                             else ('B' if min(left[0], right[0]) > p else 'S'))
+                    yield (left, right, r, s, flag, count)
+
+
+def catalogue(alt):
+    count_words = matching_count if alt else word_count
+    table = {}
+    record = hashlib.sha256()
+    for p in (7, 5, 3):
+        for m in range(12 if p == 7 else 9, 16):
+            for even in (False, True):
+                if even and m % 2:
+                    continue
+                name = str(p) + ('E' if even else 'O') + str(2 * m)
+                freq = Counter()
+                count = 0
+                for row in rows(p, m, even, count_words):
+                    freq[row[-2]] += 1
+                    count += row[-1]
+                    record.update(canonical((name, row)) + b"\n")
+                table[name] = [freq[x] for x in 'DFSB'] + [count]
+    return table, record.hexdigest()
+
+
+# Failed mathematical claims are run through the same tests as the true ones.
+def trial(book, reason, correct, wrong, check):
+    require(check(correct), "positive witness failed: " + reason)
+    try:
+        require(check(wrong), reason)
+    except ValueError as exc:
+        require(str(exc) == reason, "wrong rejection")
+        require(reason not in book.values(), "duplicate diagnostic")
+        book["NC-" + str(len(book) + 1).zfill(2)] = str(exc)
+    else:
+        raise RuntimeError("mutation survived: " + reason)
+
+
+def compare(book, reason, actual, correct, wrong):
+    trial(book, reason, correct, wrong, lambda x: actual == x)
+
+
+def quotient(word, degrees):
+    # Each integer denotes an individual basis variable.
+    sign = 1
+    for i, x in enumerate(word):
+        for y in word[i + 1:]:
+            if x == y and degrees[x] % 2 == 0:
+                return 0, ()
+            if x > y and degrees[x] * degrees[y] % 2 == 0:
+                sign = -sign
+    return sign, tuple(sorted(word))
+
+
+def disk(start, h):
+    if start % 2:
+        word = (0,) * h
+    else:
+        word = (0,) + (1,) * (h - 1)
+    coeff = 0
+    for j, x in enumerate(word):
+        if x == 0:
+            s, mono = quotient(word[:j] + (1,) + word[j + 1:], (start, start + 1))
+            require(bool(mono), "nonzero disk target missing")
+            coeff += s * (-1) ** (j * start)
+    # Put the differentiated factor first for an odd-start disk.
+    return coeff * (-1) ** ((h - 1) * start)
+
+
+def signed_quotient_tests(book):
+    for j in range(6):
+        for h in range(1, 12):
+            require(disk(j, h) == (h if j % 2 else 1), "disk differential")
+    compare(book, "an even-start disk has one differentiable letter", disk(0, 5), 1, 5)
+    compare(book, "the index-one cube is a cycle modulo three", disk(1, 3) % 3, 0, 1)
+    compare(book, "the index-one fifth power has zero differential at five",
+            disk(1, 5) % 5, 0, 4)
+    compare(book, "the fourth symmetric variable differentiates with coefficient four",
+            disk(1, 4) % 5, 4, 1)
+    compare(book, "a repeated exterior index-two unit vanishes",
+            quotient((1, 1), (1, 2))[0], 0, 1)
+    compare(book, "the fourth cup maps to one monomial even in characteristic three",
+            quotient((0, 0, 0, 0), (1,))[0] % 3, 1, 24 % 3)
+    compare(book, "two odd resolution indices commute in the quotient",
+            quotient((1, 0), (1, 3))[0], 1, -1)
+    compare(book, "an index-one generator anticommutes with index two",
+            quotient((1, 0), (1, 2))[0], -1, 1)
+    low = [min(j * h for j in range(1, 6, 2) for h in range(1, 12)
+               if disk(j, h) % p == 0) for p in (3, 5, 7)]
+    compare(book, "the first local defect occurs in index p", low, [3, 5, 7], [2, 4, 6])
+    patterns = [t for t in combinations_with_replacement(range(4), 4) if sum(t) == 3]
+    compare(book, "index three in length four includes the mixed 0,0,1,2 term",
+            len(patterns), 3, 2)
+    pred = set()
+    for a in combinations_with_replacement(range(4), 5):
+        for i in range(5):
+            if sorted(a[:i] + (a[i] + 1,) + a[i + 1:]) == [0, 1, 1, 1, 1]:
+                pred.add(a)
+    compare(book, "the unit-row syzygy requires two index-zero positions",
+            pred, {(0, 0, 1, 1, 1)}, {(0, 0, 0, 1, 2)})
+    row = (2, 3, 5, 7, 11)
+    def relation(pair):
+        return row[0] * pair[0] + row[1] * pair[1] == 0
+    trial(book, "the two primitive coefficients must cancel under Q",
+          (-3, 2), (3, 2), relation)
+    # Project g2*(f1,g1)-g1*(f2,g2) onto the nonunit coordinate.
+    trial(book, "the second cycle test must cancel the extra even coordinate",
+          (7, -5), (3, -2), lambda a: 5*a[0] + 7*a[1] == 0 and 2*a[0]+3*a[1] != 0)
+    compare(book, "a degree-four row differential must jump five columns",
+            next(i for i in range(2, 7) if 4 + 1 - i == 0), 5, 4)
+    compare(book, "the six-slot partial trace vanishes at five",
+            3 * len(list(permutations(range(5)))) % 5, 0, 1)
+    compare(book, "the five-slot trace sign is negative for both receiver positions",
+            sum((-1) ** (5 - j + 3 * (j - 4)) * 24 for j in (4, 5)), -48, 48)
+    return [len(patterns), low]
+
+
+def tree(a, b):
+    if a == ():
+        return b
+    if b == ():
+        return a
+    return (a, b)
+
+
+def leaves(t):
+    if t == ():
+        return 0
+    if isinstance(t, int):
+        return 1
+    return leaves(t[0]) + leaves(t[1])
+
+
+def deriv(t):
+    if t == ():
+        return []
+    if isinstance(t, int):
+        return [(t, 1, ())]
+    l, r = t
+    left = [(i, s, tree(x, r)) for i, s, x in deriv(l)]
+    right = [(i, (-1) ** leaves(l) * s, tree(l, x)) for i, s, x in deriv(r)]
+    return left + right
+
+
+def lift_tree(word):
+    ans = ()
+    for i in word:
+        if i > 3:
+            ans = tree(ans, i)
+    for i in (3, 2, 1):
+        if i in word:
+            ans = tree(i, ans)
+    return ans
+
+
+def split_checks(book):
+    words = []
+    for n in range(8):
+        for w in combinations(range(1, 8), n):
+            if sum(i > 3 for i in w) <= 2:
+                words.append(w)
+    terms = 0
+    for w in words:
+        result = deriv(lift_tree(w))
+        expect = [(x, (-1) ** i, lift_tree(w[:i] + w[i + 1:]))
+                  for i, x in enumerate(w)]
+        require(result == expect, "failure of fixed-tree Leibniz rule")
+        terms += len(result)
+        double = Counter()
+        for x, a, t in result:
+            for y, b, g in deriv(t):
+                double[(min(x, y), max(x, y), g)] += a * b
+        require(all(a == 0 for a in double.values()), "Koszul square")
+    compare(book, "three lines and a binary residual factor give 88 basis wedges",
+            len(words), 88, 128)
+    compare(book, "arity five uses three lines and a residual pair",
+            sum(len(w) == 5 for w in words), 6, 4)
+    compare(book, "a residual triple lies outside the binary domain",
+            (1, 4, 5, 6) in words, False, True)
+    t = lift_tree((1, 2, 3, 4, 5))
+    by_slot = dict((i, (s, x)) for i, s, x in deriv(t))
+    compare(book, "deleting the second line crosses the first odd operator",
+            by_slot[2][0], -1, 1)
+    compare(book, "the fourth slot picks up three line signs",
+            by_slot[4][0], -1, 1)
+    compare(book, "deleting the second residual input has even preceding length",
+            by_slot[5][0], 1, -1)
+    compare(book, "unit removal keeps the fixed outer bracketing",
+            by_slot[1][1], (2, (3, (4, 5))), ((2, 3), (4, 5)))
+    compare(book, "a residual singleton must map to the inclusion",
+            lift_tree((6,)), 6, ())
+    compare(book, "Koszul deletion preserves the first line before the residual pair",
+            by_slot[3][1], (1, (2, (4, 5))), (2, (1, (4, 5))))
+    # A polynomial example whose binary tree values really differ.
+    mult = {(1, 2): 6, (6, 3): 7, (2, 3): 8, (1, 8): 9}
+    def value(x):
+        if isinstance(x, int):
+            return x
+        return mult[(value(x[0]), value(x[1]))]
+    compare(book, "arbitrary reassociation changes a binary-tree evaluation",
+            value((1, (2, 3))), 9, value(((1, 2), 3)))
+    def telescope(signs):
+        return [int(signs[0])] + [signs[i - 1] + (-1) ** i * signs[i]
+                                  for i in range(1, 4)] + [signs[3] + signs[4]]
+    good = (1, 1, -1, -1, 1)
+    for i, message in enumerate((
+            "the local primitive must start with positive unit coefficient",
+            "the first Cech difference cancels the signed deletion at index one",
+            "the square of the first class needs a negative third primitive",
+            "the cubic term has negative sign in the total primitive",
+            "the last Cech correction must cancel minus the fourth wedge")):
+        wrong = tuple(-x if i == j else x for j, x in enumerate(good))
+        trial(book, message, good, wrong, lambda a: telescope(a) == [1, 0, 0, 0, 0])
+    bad = [(j, h, h0) for j in (1, 2, 3) for h in range(4)
+           for h0 in range(3, 5) if h + h0 == j + 2]
+    compare(book, "there are five omitted Cech arity blocks before splitting the lines",
+            len(bad), 5, 6)
+    compare(book, "a determinant line cannot occur at Cech index one in arity three",
+            (1, 0, 4) in bad, False, True)
+    return [len(words), terms]
+
+
+def affine_checks(book):
+    # Affine coefficient order = 1,D,kappa,d1,d2,d3,n.
+    unit = [tuple(int(i == j) for j in range(7)) for i in range(7)]
+    one, top, k, a, b, c, n = unit
+    def add(*args):
+        return tuple(sum(col) for col in zip(*args))
+    def scale(k0, u):
+        return tuple(k0 * x for x in u)
+    def neg(u):
+        return scale(-1, u)
+    w = add(top, one)
+    se = add(scale(4, w), neg(k))
+    tv = add(scale(6, w), neg(se))
+    det = add(tv, neg(one), neg(a), neg(b), neg(c))
+    compare(book, "the determinant of the dual rank-six kernel has six value twists",
+            tv, (2, 2, 1, 0, 0, 0, 0), add(scale(5, w), neg(se)))
+    compare(book, "the primitive extension contributes the quotient shift minus one",
+            det, (1, 2, 1, -1, -1, -1, 0), add(det, scale(2, one)))
+    compare(book, "the fifth exterior power has shift w plus kappa",
+            add(scale(5, w), neg(se)), add(w, k), add(w, neg(k)))
+    compare(book, "five variables of degree two contribute residue minus ten",
+            sum(-2 for unused in range(5)), -10, -5)
+    ell = add(top, scale(-10, one), scale(5, one))
+    compare(book, "duality places the top homology in D minus five",
+            ell, add(top, scale(-5, one)), add(top, scale(5, one)))
+    bounds = {1: add(ell, neg(n), scale(-3, one)),
+              2: add(ell, scale(-2, one)),
+              3: add(ell, neg(n), neg(one))}
+    compare(book, "third cohomology of the residual bundle uses even homology",
+            bounds[1], (-8, 1, 0, 0, 0, 0, -1), add(ell, scale(-3, one)))
+    compare(book, "second cohomology uses the top odd degree",
+            bounds[2], (-7, 1, 0, 0, 0, 0, 0), add(bounds[2], neg(n)))
+    compare(book, "first cohomology uses a quotient shifted down once",
+            bounds[3], (-6, 1, 0, 0, 0, 0, -1), add(bounds[3], one))
+    differences = []
+    for j in range(1, 4):
+        for ids in combinations(range(3), j - 1):
+            ds = (a, b, c)
+            v = add(det, *(ds[i] for i in ids))
+            degree = add(n, scale(-1 - j, one))
+            diff = add(v, scale(-10, one), neg(degree), neg(bounds[j]))
+            rhs = add(w, k, *(neg(ds[i]) for i in range(3) if i not in ids))
+            if j == 2:
+                rhs = add(rhs, neg(n))
+            require(diff == rhs, "incorrect affine residual degree")
+            differences.append(diff)
+    compare(book, "the empty subset in arity three pays all three odd degrees",
+            differences[0], (1, 1, 1, -1, -1, -1, 0), add(differences[0], c))
+    compare(book, "a single first line leaves d2 and d3 in the index-two bound",
+            differences[1], (1, 1, 1, 0, -1, -1, -1), add(differences[1], neg(a)))
+    compare(book, "retaining the second line cannot cancel the least odd homology degree",
+            differences[2], (1, 1, 1, -1, 0, -1, -1), add(differences[2], n))
+    compare(book, "the third line shifts the residual triple by d3",
+            differences[3], (1, 1, 1, -1, -1, 0, -1), add(differences[3], neg(c)))
+    compare(book, "the first and last lines leave the middle label as cost",
+            differences[5], (1, 1, 1, 0, -1, 0, 0), add(differences[5], b, neg(c)))
+    compare(book, "the two highest lines leave d1 in the cubic correction",
+            differences[6], (1, 1, 1, -1, 0, 0, 0), add(differences[6], neg(n)))
+    nn = 0
+    mins = [1000, 1000, 1000]
+    for d in range(6, 53, 2):
+        for x, y, z in combinations_with_replacement(range(1, d // 2 + 1, 2), 3):
+            for h in range(x + y + 1, d - z - 3, 2):
+                # All margins increase with kappa, so test its least permitted value.
+                q = y + 1
+                t = 2 * d + 1 + q - x - y - z
+                cuts = (t - 8 - h - (d - 8 - h),
+                        t + x - 7 - h - (d - 7),
+                        t + x + y - 6 - h - (d - 6 - h))
+                require(cuts[0] >= 2 and cuts[1] >= 6 and cuts[2] > 0, "residual margin")
+                mins = [min(i, j) for i, j in zip(mins, cuts)]
+                nn += 1
+    return [nn, mins, digest(differences)]
+
+
+def identity(n):
+    return [[int(i == j) for j in range(n)] for i in range(n)]
+
+
+def profile_zero(n):
+    return [[0] * n for i in range(n)]
+
+
+def profile_trans(a):
+    return [list(row) for row in zip(*a)]
+
+
+def profile_mul(a, b, p):
+    # Most Koszul and shift rows have very small support.
+    out = []
+    for u in a:
+        row = [0] * len(b[0])
+        for i, x in enumerate(u):
+            if x:
+                row = [a0 + x * b0 for a0, b0 in zip(row, b[i])]
+        out.append([v % p for v in row])
+    return out
+
+
+def times(a, t, p):
+    return [[x * t % p for x in row] for row in a]
+
+
+def plus(a, b, p):
+    return [[(x + y) % p for x, y in zip(u, v)] for u, v in zip(a, b)]
+
+
+def profile_power(a, j, p):
+    ans = identity(len(a))
+    for unused in range(j):
+        ans = profile_mul(ans, a, p)
+    return ans
+
+
+def profile_rank(a, p):
+    b = [r[:] for r in a]
+    k = 0
+    for j in range(len(b[0])):
+        i = next((i for i in range(k, len(b)) if b[i][j] % p), -1)
+        if i == -1:
+            continue
+        b[i], b[k] = b[k], b[i]
+        inv = pow(b[k][j], -1, p)
+        b[k] = [t * inv % p for t in b[k]]
+        for l in range(k + 1, len(b)):
+            c = b[l][j]
+            if c:
+                b[l] = [(x - c * y) % p for x, y in zip(b[l], b[k])]
+        k += 1
+    return k
+
+
+def det_integer(a):
+    b = [r[:] for r in a]
+    sign, div = 1, 1
+    for j in range(len(b) - 1):
+        i = next((i for i in range(j, len(b)) if b[i][j]), -1)
+        if i < 0:
+            return 0
+        if i != j:
+            b[i], b[j] = b[j], b[i]
+            sign = -sign
+        for i in range(j + 1, len(b)):
+            for k in range(j + 1, len(b)):
+                diff = b[i][k] * b[j][j] - b[i][j] * b[j][k]
+                require(diff % div == 0, "nonexact Bareiss division")
+                b[i][k] = diff // div
+        div = b[j][j]
+    return sign * b[-1][-1]
+
+
+def contraction(n, j):
+    out = list(combinations(range(n), j - 2))
+    mon = list(combinations(range(n), j))
+    index = {x: i for i, x in enumerate(out)}
+    a = [[0] * len(mon) for x in out]
+    for col, w in enumerate(mon):
+        for i in range(len(w) - 1):
+            if w[i] % 2 == 0 and w[i + 1] == w[i] + 1:
+                a[index[w[:i] + w[i + 2:]]][col] += 1
+    return a
+
+
+def form_checks(book):
+    k4 = contraction(4, 4)
+    compare(book, "the rank-four double contraction counts both pair orders",
+            profile_mul(contraction(4, 2), k4, 7)[0][0], 2, 1)
+    k = contraction(6, 4)
+    l = profile_trans(k)
+    kk = profile_mul(contraction(6, 2), k, 101)
+    for p in (3, 5, 7):
+        lk = profile_mul(l, k, p)
+        llkk = profile_mul(profile_trans(kk), kk, p)
+        inv4 = pow(4, -1, p)
+        require(plus(lk, times(llkk, -inv4, p), p) == identity(15), "six-space identity")
+        require(profile_rank(k, p) == 15, "six-space contraction rank")
+    def coeff(x):
+        return plus(lk, times(llkk, x, 7), 7) == identity(15)
+    trial(book, "omitting the quadratic contraction leaves two-pair cross terms",
+          -inv4, 0, coeff)
+    trial(book, "a positive quarter has the wrong sign in the symplectic inverse",
+          -inv4, inv4, coeff)
+    compare(book, "the full-pair contraction has three possible basis pairs",
+            sum(x != 0 for x in kk[0]), 3, 6)
+    k8 = contraction(8, 4)
+    compare(book, "four singletons in distinct pairs survive in the rank-eight kernel",
+            profile_rank(k8, 7), 28, 70)
+    test8 = list(combinations(range(8), 4)).index((0, 2, 4, 6))
+    compare(book, "the all-first vector is primitive in exterior degree four",
+            sum(r[test8] for r in k8), 0, 4)
+    fifth = contraction(8, 5)
+    det = abs(det_integer(fifth))
+    compare(book, "the integral rank-eight fifth contraction determinant", det, 256, 0)
+    compare(book, "the fifth contraction remains invertible modulo three",
+            profile_rank(fifth, 3), 56, 55)
+    compare(book, "the rank-ten fifth contraction has a dimension obstruction",
+            len(fifth[0]) < len(contraction(10, 5)[0]) and
+            len(contraction(10, 5)) < len(contraction(10, 5)[0]), True, False)
+    def pf(x):
+        return x[0] * x[5] - x[1] * x[4] + x[2] * x[3]
+    v = (2, 1, 4, 3)
+    w = (1, 5, 2, 1)
+    van = [v[i] * w[j] - v[j] * w[i] for i, j in combinations(range(4), 2)]
+    modified = van[:]
+    modified[-1] += 1
+    trial(book, "the four-row Pfaffian detects a nondecomposable perturbation",
+          van, modified, lambda x: pf(x) == 0)
+    compare(book, "two orthogonal unit pairs have nonzero Pfaffian",
+            pf([1, 0, 0, 0, 0, 1]), 1, 0)
+    compare(book, "the exterior square normalization must undo double counting",
+            Fraction(1, 2) * 2, 1, Fraction(1, 6) * 2)
+    return [det, profile_rank(k8, 7), profile_rank(fifth, 3)]
+
+
+def profile_shift(n):
+    return [[int(j == i + 1) for j in range(n)] for i in range(n)]
+
+
+def pair_blocks(a, b, c, d):
+    return [x + y for x, y in zip(a, b)] + [x + y for x, y in zip(c, d)]
+
+
+def dual_model(p, n, d):
+    c = profile_shift(n)
+    b = times(profile_trans(c), -1, p)
+    h = [[int(i + j == n - 1) * (-1) ** i % p for j in range(n)] for i in range(n)]
+    P = profile_mul(h, profile_power(c, d, p), p)
+    Q = times(profile_mul(profile_power(c, p - d, p), profile_trans(h), p), -1, p)
+    return c, b, P, Q
+
+
+def bit(c, b, P, Q, p):
+    return (pair_blocks(Q, c, times(profile_power(b, p - 1, p), -1, p), P),
+            pair_blocks(P, times(b, -1, p), profile_power(c, p - 1, p), Q))
+
+
+def altered(a, i, j, p):
+    b = [r[:] for r in a]
+    b[i][j] = (b[i][j] + 1) % p
+    return b
+
+
+def model_checks(book):
+    fixtures = []
+    for p in (3, 5, 7):
+        for n, d in ((p + 1, 2), (p + 2, 1), (p + 3, 2), (p + 1, 0), (p + 2, p)):
+            c, b, P, Q = dual_model(p, n, d)
+            require(profile_trans(P) == times(P, -1, p) and profile_trans(Q) == Q, "paired transposes")
+            require(profile_mul(P, c, p) == profile_mul(b, P, p) and profile_mul(Q, b, p) == profile_mul(c, Q, p),
+                    "intertwining")
+            require(profile_mul(Q, P, p) == times(profile_power(c, p, p), -1, p), "even curvature")
+            require(profile_mul(P, Q, p) == times(profile_power(b, p, p), -1, p), "odd curvature")
+            M, N = bit(c, b, P, Q, p)
+            require(profile_mul(M, N, p) == profile_zero(2*n) and profile_mul(N, M, p) == profile_zero(2*n), "bit products")
+            expect = n - int(0 < d < p)
+            require(profile_rank(M, p) == profile_rank(N, p) == expect, "cyclic point ranks")
+            fixtures.append([p, n, d, profile_rank(Q, p), profile_rank(P, p), expect])
+        c, b, P, Q = dual_model(p, p, 2)
+        M, N = bit(c, b, profile_zero(p), profile_zero(p), p)
+        require(profile_rank(M, p) == profile_rank(N, p) == p, "flat point with scalar homology")
+    c, b, P, Q = dual_model(7, 8, 2)
+    M, N = bit(c, b, P, Q, 7)
+    compare(book, "a seventh power on an eight-string is nonzero",
+            profile_rank(profile_power(c, 7, 7), 7), 1, 0)
+    compare(book, "the sixth return sees two positions of the eight-string",
+            profile_rank(profile_power(b, 6, 7), 7), 2, 1)
+    trial(book, "negative transpose is needed for the crossed shift",
+          b, profile_trans(c), lambda a: plus(a, profile_trans(c), 7) == profile_zero(8))
+    trial(book, "a diagonal entry violates the alternating scalar arrow",
+          P, altered(P, 0, 0, 7), lambda a: plus(a, profile_trans(a), 7) == profile_zero(8))
+    trial(book, "a single off-diagonal change breaks the symmetric scalar arrow",
+          Q, altered(Q, 0, 1, 7), lambda a: a == profile_trans(a))
+    trial(book, "the even curvature equation fixes the sign of QP",
+          Q, times(Q, -1, 7), lambda a: plus(profile_mul(a, P, 7), profile_power(c, 7, 7), 7) == profile_zero(8))
+    trial(book, "the odd curvature requires the full seventh power of B",
+          7, 6, lambda e: plus(profile_mul(P, Q, 7), profile_power(b, e, 7), 7) == profile_zero(8))
+    trial(book, "intertwining P cannot ignore the first shift link",
+          P, altered(P, 0, 0, 7), lambda a: profile_mul(a, c, 7) == profile_mul(b, a, 7))
+    trial(book, "intertwining Q forbids an independent last-row coefficient",
+          Q, altered(Q, 7, 7, 7), lambda a: profile_mul(a, b, 7) == profile_mul(c, a, 7))
+    altM = pair_blocks(Q, c, profile_zero(8), P)
+    trial(book, "dropping the lower return destroys the product of the two bit maps",
+          M, altM, lambda a: profile_mul(a, N, 7) == profile_zero(16))
+    altN = pair_blocks(P, b, profile_power(c, 6, 7), Q)
+    trial(book, "the upper shift of the second bit map must be negated",
+          N, altN, lambda a: profile_mul(a, M, 7) == profile_zero(16))
+    c0, b0, p0, q0 = dual_model(7, 9, 7)
+    compare(book, "a curved exact bit point can have scalar rank sum exceeding m",
+            profile_rank(q0, 7) + profile_rank(p0, 7), 11, 9)
+    fl, fr = bit(profile_shift(7), times(profile_trans(profile_shift(7)), -1, 7), profile_zero(7), profile_zero(7), 7)
+    compare(book, "bit exactness at a flat field point need not imply scalar exactness",
+            (profile_rank(fl, 7), profile_rank(fr, 7), profile_rank(profile_zero(7), 7)), (7, 7, 0), (7, 7, 7))
+    trial(book, "the cyclic norm has a kernel even when its return is essential",
+          1, 7, lambda x: x == profile_rank(profile_power(profile_shift(7), 6, 7), 7))
+    return fixtures
+
+
+def tail_checks(book):
+    summary = []
+    for p in (3, 5, 7):
+        n = p + 2
+        c, b, P, Q = dual_model(p, n, 1)
+        Q1 = altered(Q, 0, 0, p)
+        require(profile_trans(Q1) == Q1, "tail transpose")
+        require(profile_rank(Q, p) == profile_rank(Q1, p), "tail changed scalar rank")
+        require(profile_mul(P, Q1, p) == profile_mul(P, Q, p) and profile_mul(Q1, P, p) == profile_mul(Q, P, p),
+                "tail changed scalar composites")
+        require(profile_mul(Q1, b, p) == profile_mul(c, Q1, p), "tail no longer intertwines")
+        old = bit(c, b, P, Q, p)
+        new = bit(c, b, P, Q1, p)
+        before = [profile_rank(x, p) for x in old]
+        after = [profile_rank(x, p) for x in new]
+        require(before == [n-1, n-1] and after == [n, n], "last-coefficient dichotomy")
+        summary.append(before + after)
+    compare(book, "the invisible ninth-degree term restores bit exactness at seven",
+            after, [9, 9], before)
+    compare(book, "the two scalar ranks cannot distinguish the perturbed multipliers",
+            profile_rank(Q1, 7), profile_rank(Q, 7), profile_rank(Q, 7) + 1)
+    return summary
+
+
+def flat_checks(book):
+    # Counts of supported paths with all intervening links allowed.
+    paths = [sum(1 for a in combinations(range(i+1, j), d-1))
+             for i, j, d in ((4, 10, 6), (4, 9, 5), (5, 10, 5), (4, 11, 6))]
+    compare(book, "the tight fourth-row sixth-power path has no skips", paths[0], 1, 6)
+    compare(book, "the next column has six paths before terminal cancellations",
+            paths[-1], 6, 1)
+    common = Counter(range(4, 9)) + Counter(range(5, 10)) - Counter(range(4, 10))
+    compare(book, "the two gcd multipliers leave exactly four middle links",
+            common, Counter(range(5, 9)), Counter(range(4, 9)))
+    compare(book, "positive order prevents the middle product being a unit",
+            sum(common.values()) > 0, True, False)
+    candidates0 = tuple(a for a in profile_parts(13) if a[0] == 7 and a[1] >= 6)
+    compare(book, "only a six-string can add a second bottom at height six",
+            candidates0, ((7, 6),), ((7, 6), (7, 5, 1)))
+    compare(book, "the extra kernel line in type seven plus six must be retained",
+            len(candidates0[0]), 2, 1)
+    compare(book, "an index-six operator in dimension twelve can have two fifth images",
+            max(power_rank(a, 5) for a in profile_parts(12) if a[0] <= 6), 2, 1)
+    common_support = [(i, j) for i in range(1, 14) for j in range(i+6, 14)
+                      if min(i, 14-j) >= 4]
+    compare(book, "height four on both sides forces support endpoints four and ten",
+            common_support, [(4, 10)], [(4, 9)])
+    compare(book, "rank-one returns cease to be automatic at fourteen labels",
+            max(power_rank(a, 6) for a in profile_parts(14) if a[0] <= 7), 2, 1)
+    match_count = 0
+    for t in (4, 5):
+        for nb in range(1, t+1):
+            n = nb + 8-t
+            for marked in combinations(range(n), 8-t):
+                pairs = [i for i in range(n-1) if i in marked or i+1 in marked]
+                require(any(j >= i+2 for i, j in combinations(pairs, 2)),
+                        "two disjoint pairs missing")
+                match_count += 1
+    def has_two_pairs(marked):
+        adjacent = [i for i in range(4) if i in marked or i+1 in marked]
+        return any(j >= i+2 for i, j in combinations(adjacent, 2))
+    trial(book, "placing both pure steps at the left end can block a second saving",
+          (0, 2, 4), (0, 1), has_two_pairs)
+    compare(book, "two codimension-two cones in five-space leave positive dimension",
+            5 - 2 - 2, 1, 0)
+    # Strict flags with the zero link at 10->11 in the row/column convention.
+    for rep in range(1, 9):
+        a = [[int(i < j) * ((rep + 3*i + 2*j) % 11) for j in range(13)]
+             for i in range(13)]
+        a[9][10] = 0
+        ah = profile_power(a, 5, 1009)
+        six = profile_mul(ah, a, 1009)
+        for j in (9, 10):
+            require(six[3][j] == ah[3][8] * a[8][j] % 1009, "last link projection")
+    edge = profile_shift(13)
+    edge[3][4] = 0
+    edge[3][5] = 1
+    without = [r[:] for r in edge]
+    without[9][10] = 0
+    trial(book, "a nonzero tenth link introduces the forbidden extra path",
+          without, edge, lambda x: profile_power(x, 6, 1009)[3][10] == 0)
+    return [paths, match_count]
+
+
+def word_rank(word):
+    # Greedy matching on the two Ferrers diagrams.
+    e = o = r = s = 0
+    for letter in word:
+        if letter == "E":
+            s += int(s < o)
+            e += 1
+        else:
+            r += int(r < e)
+            o += 1
+    return r, s
+
+
+def profile_checks(book):
+    require(len(profile_parts(15)) == 176 and len(set(profile_parts(15))) == 176, "partition coverage")
+    tests = 0
+    for m in range(2, 11):
+        for even in (True, False):
+            if even and m % 2:
+                continue
+            for half in product("EO", repeat=m-1):
+                word = reflected('E' + ''.join(half), even)
+                if word.count('E') != m:
+                    continue
+                x, y, runs = word_key(word)
+                require((m-x, m-y) == word_rank(word), "ordered matching bounds")
+                require(runs % 2 == int(even), "reflected run parity")
+                tests += 1
+    compare(book, "the odd top reverses and exchanges letters",
+            reflected("EEO", False), "EEOEOO", "EEOOEE")
+    compare(book, "palindromic even-top words have an odd number of runs",
+            word_key(reflected('EOEO', True))[-1], 7, 8)
+    compare(book, "an initial even run removes receivers for the even arrow",
+            word_rank("EEEOOO"), (3, 0), (3, 3))
+    compare(book, "the paired order at odd total twenty-six has twelve free letters",
+            sum(v for key, v in hist(13, False)), 4096, 8192)
+    compare(book, "the even top at twenty-four needs a balanced first half",
+            sum(v for key, v in hist(12, True)), 462, 2048)
+    trial(book, "a symmetric shift needs paired even strings",
+          (4, 4, 1), (4, 3, 1, 1), lambda a: orth(a, 1))
+    trial(book, "a symplectic shift forbids an isolated odd string",
+          (6, 2), (5, 3), lambda a: orth(a, -1))
+    trial(book, "short odd strings still pair when a full seven-string is exempt",
+          (7, 3, 3), (7, 5, 1), lambda a: orth(a, -1, 7))
+    trial(book, "a length-four submodule cannot embed into strings of height three",
+          (3, 1), (4,), lambda a: fits(a, (3, 2)))
+    trial(book, "kernel and quotient cannot both be killed on a three-string extension",
+          ((2, 1), (2,), (1,)), ((3,), (1, 1), (1,)), lambda t: extension(*t))
+    trial(book, "two length-two factors require at least two first-power images",
+          ((2, 2), (2,), (2,)), ((2, 1, 1), (2,), (2,)), lambda t: extension(*t))
+    trial(book, "the partition mass must add along the arrow sequence",
+          ((3,), (2,), (1,)), ((3,), (2,), (2,)), lambda t: extension(*t))
+    compare(book, "one curved direction prevents scalar descent",
+            descent(7, 12, (8, 4), (6, 6)), False, True)
+    compare(book, "both flat returns at thirteen now force scalar descent",
+            descent(7, 13, (7, 6), (7, 6)), True, False)
+    compare(book, "a pair of full seven-strings lies beyond the support lemma",
+            descent(7, 14, (7, 7), (7, 7)), False, True)
+    compare(book, "odd half-rank is incompatible with even-top duality",
+            ranked(7, 13, True, (13,), (13,)), (), ((5, 8),))
+    compare(book, "two full flat blocks cannot survive at m twelve and p seven",
+            ranked(7, 12, False, (7, 5), (7, 5)), (), ((4, 8),))
+    return tests
+
+
+def covering_checks(book):
+    cases = 0
+    for p in (3, 5, 7):
+        def carry(a, b):
+            return (a + b) // p
+        for i, j, k in product(range(p), repeat=3):
+            require(carry(i, j) + carry((i+j) % p, k) ==
+                    carry(j, k) + carry(i, (j+k) % p), "Bockstein cocycle")
+            cases += 1
+        for a in range(p):
+            require(sum(carry((a*i) % p, a) for i in range(p)) % p == a,
+                    "linear restriction of carry class")
+        for n in range(1, p+1):
+            H = profile_shift(n)
+            g = plus(identity(n), H, p)
+            norm = profile_zero(n)
+            for i in range(p):
+                norm = plus(norm, profile_power(g, i, p), p)
+            require(norm == profile_power(H, p-1, p), "norm identity")
+            require(profile_rank(norm, p) == int(n == p), "block norm rank")
+    compare(book, "the carry cocycle pairs to one on a cyclic generator",
+            sum(carry(i, 1) for i in range(7)), 1, 0)
+    compare(book, "the cyclic Bockstein restricts with the character coefficient",
+            sum(carry((3*i) % 7, 3) for i in range(7)) % 7, 3, 2)
+    compare(book, "a full block contributes exactly one norm direction",
+            profile_rank(norm, 7), 1, 7)
+    compare(book, "a six-string has zero seventh-group norm",
+            profile_rank(profile_power(profile_shift(6), 6, 7), 7), 0, 1)
+    compare(book, "the second contraction of an exterior pair carries a minus sign",
+            deriv(tree(1, 2))[1][1], -1, 1)
+    return cases
+
+
+def compression_checks(book):
+    counts = []
+    for p in (3, 5, 7):
+        for m in range(9, 16):
+            feasible = 0
+            for u in range(1, p+1):
+                v = p-u
+                # Count columns supported on the proposed output lines.
+                saved = []
+                bounds = []
+                for a, b in ((u, v), (v, u)) if v else ((u, v),):
+                    i, j = min(a, p-1), int(b > 0)
+                    x = sum(k-1 <= i and k-a <= j for k in range(1, m+1))
+                    y = sum(k-b <= i and k-p+1 <= j for k in range(1, m+1))
+                    z = m - max(m-b, m-1)
+                    t = m - max(m-p+1, m-a)
+                    saved.append(x + y - i - j)
+                    bounds.append(saved[-1] + z + t <= m-4)
+                require(all(h == p for h in saved), "regular compression size")
+                require(regular_ok(p, m, u, v, True) == all(bounds), "regular end test")
+                feasible += int(all(bounds))
+            if p == 7:
+                require(not feasible, "regular pair at seven")
+            counts.append(feasible)
+    compare(book, "at seven the most balanced regular pair still needs sixteen labels",
+            regular_ok(7, 15, 3, 4, True), False, True)
+    compare(book, "a unit symmetric arrow costs six terminal rows at seven",
+            regular_ok(7, 16, 7, 0, True), False, True)
+    compare(book, "the regular count at five permits the split two and three at thirteen",
+            regular_ok(5, 13, 2, 3, True), True, False)
+    compare(book, "a regular odd-label shift forbids five losses per end at twelve",
+            regular_ok(7, 12, 5, 5, False), False, True)
+    compare(book, "the first two runs must be counted through the reflection point",
+            start_key(reflected("EEOO", True))[-2:], (2, 4), (2, 2))
+    compare(book, "the even prefix and its reflected suffix cost twice the truncation",
+            start_ok(7, 12, True, 5, 1), False, True)
+    compare(book, "a three-letter prefix cannot pay for six following odd columns at twelve",
+            start_ok(7, 12, False, 3, 6), False, True)
+    compare(book, "the return cutoff allows a long odd run after exactly two even labels",
+            start_ok(7, 12, False, 2, 10), True, False)
+    return counts
+
+
+def koszul_checks(book):
+    counts = []
+    for n in (5, 6):
+        dim = 2 ** n
+        all_bits = dim - 1
+        def size(a):
+            return bin(a).count("1")
+        def wedge(a, b):
+            if a & b:
+                return 0, 0
+            inv = sum(size(b & ((1 << i) - 1)) for i in range(n) if (a >> i) & 1)
+            return a | b, (-1) ** inv
+        def diff(a, pt):
+            return [(a ^ (1 << i), t * (-1) ** size(a & ((1 << i) - 1)))
+                    for i, t in enumerate(pt) if a & (1 << i) and t]
+        count = 0
+        for p in (3, 5, 7):
+            for pt in ((0, 0, 0, 0, 0), (0, 0, 1, 0, 0), (1, 2, 1, 2, 1),
+                       (p-1, 0, 2, 0, 1)):
+                mat = profile_zero(dim)
+                for a in range(dim):
+                    for t, c in diff(a, pt):
+                        mat[t][a] = c % p
+                require(profile_rank(mat, p) == (dim // 2 if any(pt) else 0), "Koszul fiber rank")
+                require(profile_mul(mat, mat, p) == profile_zero(dim), "Koszul fiber square")
+                count += 1
+        for a in range(dim):
+            require(wedge(a, all_bits ^ a)[1] != 0, "exterior complement")
+            for b in range(dim):
+                ab, c = wedge(a, b)
+                ba, d = wedge(b, a)
+                require(ab == ba and c == d * (-1) ** (size(a)*size(b)), "graded symmetry")
+                left = Counter()
+                for t, k in diff(ab, pt):
+                    left[t] += c * k
+                for t, k in diff(a, pt):
+                    u, v = wedge(t, b)
+                    left[u] -= v * k
+                for t, k in diff(b, pt):
+                    u, v = wedge(a, t)
+                    left[u] -= v * k * (-1) ** size(a)
+                require(all(x == 0 for x in left.values()), "exterior binary chain map")
+        counts.append([dim, count, dim**2])
+    compare(book, "the sixth generator is closed on the even-top product example",
+            diff(32, pt), [], [(0, 1)])
+    compare(book, "the fifth basic transgression reaches the unit",
+            diff(16, pt), [(0, 1)], [(0, -1)])
+    compare(book, "the complementary odd singleton crosses five letters",
+            wedge(32, 31), (63, -1), (63, 1))
+    compare(book, "inserting a second copy of an exterior direction gives zero",
+            wedge(3, 6), (0, 0), (7, 1))
+    trial(book, "a false direct arrow from a two-form to the fifth letter breaks the square",
+          mat, altered(mat, 16, 3, 7), lambda a: profile_mul(a, a, 7) == profile_zero(64))
+    return counts
+
+
+def split_bit(c, b, P, Q, p, j):
+    return (pair_blocks(Q, profile_power(c, j, p), times(profile_power(b, p-j, p), -1, p), P),
+            pair_blocks(P, times(profile_power(b, j, p), -1, p), profile_power(c, p-j, p), Q))
+
+
+def graph_checks(book):
+    count, powers = 0, 0
+    for p in (3, 5, 7):
+        for n, d in ((p+2, 1), (p+1, 0), (p+2, p), (p, -1)):
+            c, b, P, Q = dual_model(p, n, max(0, d))
+            if d == 1:
+                Q = altered(Q, 0, 0, p)
+            if d == -1:
+                P, Q = profile_zero(n), profile_zero(n)
+            kp, kq = n - profile_rank(P, p), n - profile_rank(Q, p)
+            def part(k):
+                return (k,) if k else ()
+            data = ((n,), (n,), part(kp), part(kq), part(n-kp), part(n-kq))
+            require(all_splits(p, *data, True), "cyclic module lost by middle graph")
+            for j in range(1, p):
+                m, t = split_bit(c, b, P, Q, p, j)
+                require(profile_mul(m, t, p) == profile_mul(t, m, p) == profile_zero(2*n), "complementary products")
+                require(profile_rank(m, p) == profile_rank(t, p) == n, "complementary ranks")
+                h = n - min(kp, p-j) - min(kq, j)
+                image = profile_mul([r[:n] for r in t], m[:n], p)
+                step = pair_blocks(b, profile_zero(n), profile_zero(n), c)
+                for a in range(n+1):
+                    # A subquotient of a single string is a single string or zero.
+                    require(profile_rank(image, p) == max(h-a, 0), "single-string middle power")
+                    if (j+a) % 2 == 0:
+                        require(profile_rank(image, p) % 2 == 0, "alternating middle power")
+                    image = profile_mul(step, image, p)
+                    powers += 1
+                count += 1
+    bad = ((9, 2, 2), (9, 2, 2), (7, 2, 2), (6, 2, 2), (2,), (3,))
+    costs = [sum(min(x, 7-j) for x in bad[2]) + sum(min(x, j) for x in bad[3])
+             for j in range(1, 7)]
+    compare(book, "the two endpoint dimension tests miss the middle excess",
+            costs, [13, 15, 15, 15, 15, 13], [13] * 6)
+    compare(book, "the second split cannot have negative middle dimension",
+            graph_possible(7, 2, *bad, True), False, True)
+    compare(book, "the joint cut excludes the rank pair three and two on nine plus two plus two",
+            (3, 2) in ranked(7, 13, False, bad[0], bad[1]), False, True)
+    trial(book, "three length-one layers cannot support a four-string",
+          (2, 1), (1, 1, 1), lambda g: g in filtered((4, 1), (1,), (1,)))
+    trial(book, "a common middle quotient of a cyclic ambient is cyclic",
+          (3,), (2, 1), lambda g: g in filtered((7,), (2,), (2,)))
+    c, b, P, Q = dual_model(7, 9, 1)
+    Q = altered(Q, 0, 0, 7)
+    m, t = split_bit(c, b, P, Q, 7, 3)
+    trial(book, "the cubic shift must be paired with a fourth power at seven",
+          m, pair_blocks(Q, profile_power(c, 3, 7), times(profile_power(b, 5, 7), -1, 7), P),
+          lambda a: profile_mul(t, a, 7) == profile_zero(18))
+    compare(book, "the third split has five middle dimensions for the corrected string",
+            profile_rank(profile_mul([r[:9] for r in t], m[:9], 7), 7), 5, 6)
+    compare(book, "discarding one cross block still leaves both diagonal ranks",
+            mixed_bounds(7, 3, 0, ranks((10,)), ranks((10,)), ranks((3,)), ranks((4,))),
+            (6, 6), (3, 6))
+    return [count, powers]
+
+
+# The digest is over all compact [cell, row] arrays, each terminated by LF.
+OUTER_SHA256 = "723abdf4e229e74a089b591746a580fc9efd6049a56d2d97077d7631b39db98c"
+
+
+def profile_certificate(alt):
+    """Run all twelve suites on each route. Only the incidence counts use
+    different algorithms. The partition and filtration tests are shared.
+    """
+    book = {}
+    checks = {}
+    for test in (signed_quotient_tests, split_checks, affine_checks, form_checks,
+                 model_checks, tail_checks, flat_checks, profile_checks, covering_checks,
+                 compression_checks, koszul_checks, graph_checks):
+        checks[test.__name__] = test(book)
+    require(len(checks) == 12, "profile suites")
+    require(list(book) == ["NC-%02d" % n for n in range(1, 131)] and
+            len(set(book.values())) == 130, "profile controls")
+    table, key = catalogue(alt)
+    require(key == OUTER_SHA256, "outer row digest")
+    totals = [len(table), sum(sum(row[:4]) for row in table.values()),
+              sum(row[4] for row in table.values())]
+    require(totals == [26, 29133, 177630116], "outer totals")
+    require(table['7O26'][:3] == [0, 0, 0], "flat pair at seven and total 26")
+    return dict(controls=book, checks=checks, outer_counts=table, row_sha256=key,
+                totals=totals)
+
+
 def full_record(alt):
     record = payload(alt)
     record['descended'] = descended_checks(alt)
     data, record['merged'] = merged_checks(alt)
+    record['profiles'] = profile_certificate(alt)
     return data, record
 
 
@@ -10714,9 +12012,9 @@ def main(args):
     require(counts == {'structural': 33, 'perturbations': 19, 'guards': 113},
             'named check inventory')
     require(len(added) == 672, 'additional mutation count')
-    require(len(canonical(record)) == 236957, 'canonical length')
+    require(len(canonical(record)) == 247375, 'canonical length')
     require(digest(record) ==
-            'd7fb537493c9e570c0a4116d186dca0eab21560bb34c6551ce444f9621665a2b',
+            '49f143dd31143fb38dc673aeb446d2fd2c0d484d78a54a0636c27b7f4a266728',
             'canonical record regression')
     require(sum(record['cuts']) == 32768 and len(record['comparison']) == 42, 'case counts')
     require(record['bits'] == 9216 and record['weight_tests'] == 6530, 'coefficient counts')
@@ -10771,6 +12069,18 @@ def main(args):
               row['packing_count_min_pairs_max_cost'][0])
     print('Field models', report['model_count'], '| four charts | contraction ranks 4 6')
     print('Merged order | named negative controls', len(record['merged']['controls']))
+    profiles = record['profiles']
+    checks = profiles['checks']
+    print('Even D at 3,5 | basis wedges', checks['split_checks'][0],
+          '| degree tests', checks['affine_checks'][0])
+    print('p = 7 | interval tests', checks['flat_checks'][1], '| flat pair excluded at 26')
+    print('      | regular pair excluded at 24, 26, 28, 30 for odd D')
+    print('Complementary exponents | bit pairs', checks['graph_checks'][0],
+          '| middle powers', checks['graph_checks'][1])
+    print('Additional suites', len(checks), '| named negative controls', len(profiles['controls']))
+    cells, rows, incidences = profiles['totals']
+    print('Outer catalogue | cells', cells, '| rows', rows, '| incidences', incidences)
+    print('Outer rows SHA-256', profiles['row_sha256'])
     print('Canonical JSON bytes', len(canonical(record)))
     print('Canonical JSON SHA-256', digest(record))
     print('PASS')
