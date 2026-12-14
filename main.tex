@@ -364,7 +364,7 @@ lose a factor of \(4!\) (Section~\ref{sec:quotient}).
 Section~\ref{sec:ordered} compares the lowest degrees in an exterior
 square and its dual. Injection through index three suffices for
 the additive bounds \(26\) and \(28\) even in characteristic three.
-At odd top a unit and a top functional raise the odd kernel rank
+At odd top a chain pairing with the prescribed unit row raises the odd kernel rank
 to at least eight. Section~\ref{sec:oddsmall} treats duality at three
 and five in that parity. At even top Section~\ref{sec:primitive}
 excludes the last pair \((7,7)\) by a primitive for the least
@@ -388,7 +388,8 @@ We then use a product on a common kernel of operators and, in the last
 case at \(17\), change the operator within its homotopy class. Part~\ref{part:criteria} treats the independent covering and dimension arguments, characteristic
 two, three-forms and the arithmetic limits of the methods.
 
-For the estimates without duality in Part~\ref{part:free}, Section~\ref{sec:gen17}
+Table~\ref{tab:primeproofs} locates the prime-specific arguments in
+Part~\ref{part:free}. For the estimates without duality, Section~\ref{sec:gen17}
 starts from a single possible pair of kernel ranks at total \(26\).
 Section~\ref{sec:gen13} treats the limiting comparison at thirteen.
 The paired calculation in Section~\ref{sec:fourlifts} keeps a second
@@ -834,7 +835,8 @@ odd kernel in the bundle arguments. In \eqref{eq:5} the shift becomes \([-e]\), 
 has source \(H^{v+je}\). The top lines have shift \(\Delta+e\). Write \(E,T'\) for the remainders
 in \(Y,T\) after splitting off the bottom lines and the top boundaries, and \(y,x\) for their
 ranks. For multiple bottom labels their coordinate projections split all the lines simultaneously
-by the same proof.
+by the same proof. We reserve \(T'\) for this complement in \(T\) and
+write \(T_{\mathrm{rev}}\) for the full odd kernel of the shifted transpose flag.
 
 The two kinds of residue pairing below distinguish sheaf cohomology on \(U\) from the homology of
 a polynomial differential. For a bundle \(B\) as above, \(H_U^i(B)_v\) pairs perfectly with
@@ -958,8 +960,13 @@ direct summands by inclusion.
 Split \(C\) locally as \(G\) at zero and two-term identity
 complexes \(x_i\mapsto y_{i+1}\). Sorting separates the arities
 assigned to these complexes. In arity \(t>0\) an even starting
-index gives \(xy^{t-1}\mapsto y^t\), up to sign. An odd starting
-index gives \(x^t\mapsto t x^{t-1}y\). Thus any tensor summand
+index gives \(xy^{t-1}\mapsto y^t\). For an odd starting index,
+\(xy=-yx\), so the Leibniz sign cancels the sign from moving
+each differentiated factor to the front. Hence
+\[
+ d(x^t)=(-1)^{t-1}t x^{t-1}y=t yx^{t-1}.
+\]
+Thus any tensor summand
 with a contractible factor contracts. A surviving positive arity
 requires an odd starting index and positive characteristic
 dividing \(t\). Its first index is at least three.
@@ -1566,7 +1573,9 @@ Write \(Z_0=Y,\ Z_1=T\), with parity indices cyclic. The shifted transpose flag 
  0\longrightarrow Z_i\longrightarrow F_i\longrightarrow Z_{1-i}[-e]\longrightarrow0,
  \qquad Z'_{i+D}=Z_{1-i}^{\vee}[w].
 \]
-Ordinary transposes suffice. Thus reversal exchanges the ranks for even \(D\) and preserves them for odd \(D\). Each bottom coordinate splits off a line of \(Y\). The differential of each top coordinate splits off \(L_w\) in the opposite kernel, simultaneously with the bottom lines by Lemma~\ref{lem:lines}. Determinants are shifted lines by the same lemma.
+Ordinary transposes suffice. In particular the odd kernel
+\(T_{\mathrm{rev}}=Z'_1\) is \(Y^\vee[w]\) for even \(D\) and
+\(T^\vee[w]\) for odd \(D\). Thus reversal exchanges the ranks for even \(D\) and preserves them for odd \(D\). Each bottom coordinate splits off a line of \(Y\). The differential of each top coordinate splits off \(L_w\) in the opposite kernel, simultaneously with the bottom lines by Lemma~\ref{lem:lines}. Determinants are shifted lines by the same lemma.
 
 Resolve \(Z_i\) to the right, starting at index zero, by \(F_{i+j}[-je]\) with successive differentials \(\delta\). For a quotient by bottom coordinate lines just divide the term at index zero by those lines. Use ordinary tensor signs in the resolution indices, independently of internal grading. Tensoring these resolutions gives a resolution on \(U\) by local splitting. For exterior powers of order \(k\le4\) one can project by the signed idempotent when \(k!\) is invertible. In general take the signed quotient of Section~\ref{sec:quotient} and use Lemma~\ref{lem:exteriorlow}. We include the zeroth power as the trivial line.
 
@@ -1592,7 +1601,9 @@ If no odd coordinate precedes degree \(x\), a coordinate there is closed. Altern
 
 \paragraph{Even highest label.}
 
-Put \(r=a-1,\ \det E=L_s,\ R=E^\vee[w]\). The bundle \(R\) is a summand of \(T'\), so \(c_*^4\ne0\) on \(R\) and \(r\ge4\). Suppose \(r\le5\). The identity
+Put \(r=a-1,\ \det E=L_s,\ R=E^\vee[w]\). Since
+\(T_{\mathrm{rev}}=R\oplus L_w\), the class \(c_*^4\) remains
+nonzero on \(R\) and \(r\ge4\). Suppose \(r\le5\). The identity
 \[
  \Lambda^2 E=\Lambda^{r-2}R[s-(r-2)w]
 \]
@@ -1612,7 +1623,7 @@ again impossible. We have proved \(a\ge7\). Applying the result to \(F'\) gives 
 
 Remove one bottom and one top boundary from \(Y\), writing \(E=V\oplus L_w\). The transpose flag gives \(V'=V^\vee[w]\) on removing the matching lines. More precisely the annihilator of the bottom modulo the top dual boundary is the dual of the quotient by the two original lines, using the top retraction. The class \eqref{eq:degree1} belongs to \(\Lambda^2 V\), because \(H_U^j(V[w])\) starts at \(w-je\). Thus \(\operatorname{rk}V\ge3\), since a second exterior power of a plane is a line. At rank three, writing \(\det V=L_s\), we have \(\Lambda^2 V=V'[s-w]\), hence \(s\le w+x\). Reversal yields \(3w-s\le w+x'\) for the analogous second even degree in \(F'\). Thus \(x+x'\ge w\). Except for the chosen top odd coordinate, all odd coordinates have degree at most \(\Delta-x'\le x-e\). Their images under \(Q\) lie on the chosen bottom. This gives \(\operatorname{rk}Q\le2\), contradicting \(a=5\). Consequently \(a\ge6\).
 
-For the bound on \(b\), write \(\det T=L_s\). Suppose \(4\le b\le6\). Now \(T'=T^\vee[w]\). The third power of \(c_*\) in \(\Lambda^{b-3}T\) gives \(s\ge3w\), and reversal gives \(bw-s\ge3w\). This leaves \(b=6,\ s=3w\). The fourth power in \(\Lambda^2 T\) has degree below \(-4e\), so projects nontrivially to some pair of coordinates of \(F_1\). Wedging the cubic power with these two coordinate functionals as in the even case of this proof yields a nonzero class in \(H_U^3(T)\) of degree
+For the bound on \(b\), write \(\det T=L_s\). Suppose \(4\le b\le6\). Now \(T_{\mathrm{rev}}=T^\vee[w]\). The third power of \(c_*\) in \(\Lambda^{b-3}T\) gives \(s\ge3w\), and reversal gives \(bw-s\ge3w\). This leaves \(b=6,\ s=3w\). The fourth power in \(\Lambda^2 T\) has degree below \(-4e\), so projects nontrivially to some pair of coordinates of \(F_1\). Wedging the cubic power with these two coordinate functionals as in the even case of this proof yields a nonzero class in \(H_U^3(T)\) of degree
 \(s-3(w+e)-d_1-d_2<-3e\), impossible. Hence \(b\ge7\).
 
 The preceding rank bounds use the fourth-degree projection only
@@ -1654,7 +1665,7 @@ Let \(D\) be odd and let \(B\) be a graded symmetric pairing of value shift \(\D
 \end{equation}
 for a nonzero constant combination of top coordinates. For a chain product take its symmetric average and use the top functional. A fiber unit permits strict normalization by Section~\ref{sec:dual}. For a homology unit the restriction represents a nonzero class of the shifted dual by \eqref{eq:residue}, and degree forces it to be such a top row. Write \(c=P_1(1)\in H^1_U(T)\).
 
-The shifted dual flag with labels \(\Delta-ed_i\) for original label degrees \(ed_i\) has \(\tau\) as a bottom cycle. One can use ordinary transposes for its differential, since parity signs on the two arrows only change the connecting maps by signs. Its odd kernel is \(T^\vee[\Delta+e]\) since an even-input functional vanishing on \(Y\) is a functional of \(\delta v\in T\). Denote the dual first connection by \(c_*\). By Lemma~\ref{lem:four},
+The shifted dual flag with labels \(\Delta-ed_i\) for original label degrees \(ed_i\) has \(\tau\) as a bottom cycle. One can use ordinary transposes for its differential, since parity signs on the two arrows only change the connecting maps by signs. Its odd kernel is \(T_{\mathrm{rev}}=T^\vee[\Delta+e]\) since an even-input functional vanishing on \(Y\) is a functional of \(\delta v\in T\). Denote the dual first connection by \(c_*\). By Lemma~\ref{lem:four},
 \begin{equation}\label{eq:dualpower}
                         c_*^{\wedge4}\ne0 .
 \end{equation}
@@ -1668,7 +1679,47 @@ is well-defined and alternating by \eqref{eq:topB}. \textbf{It carries \(c\) to 
 \end{equation}
 The argument uses no trace on a six-plane and no identification of annihilators.
 
-We record the precise error tolerance needed below. Suppose the left side of \eqref{eq:topB} is a bilinear error vanishing whenever one argument is a cycle, and on even inputs it factors through maps \(v\mapsto D_0v\) to a free bundle killing \(Y\) in both slots. Then \eqref{eq:altg} still gives a form carrying \(c\) to \(\pm c_*\). Its symmetric part factors in the first slot through the free bundle by \(\delta v\mapsto D_0v\), so that part kills first cohomology. Apply \eqref{eq:degform} to its alternating part instead. This proves \eqref{eq:gsize} with these weaker hypotheses. We also retain \eqref{eq:gsize} on a direct complement of any split lines in \(T\) if the dual class is projected to the dual complement, since first cohomology does not change.
+\paragraph{Pairings with a defect.}
+Keep graded symmetry and \(B(1,-)=\tau\), and put
+\[
+ \mathcal E(v,w)=B(\delta v,w)+(-1)^{|v|}B(v,\delta w).
+\]
+For \eqref{eq:gsize} it suffices to impose both of the following conditions.
+\begin{enumerate}
+\item On even inputs \(\mathcal E(v,w)=\Phi(D_0v,D_0w)\), where
+\(D_0:F_0\to L\) kills \(Y\), \(L\) is a sum of shifted free lines
+and \(\Phi\) is bilinear.
+\item For every local homogeneous odd primitive \(u\) of \(1\) and
+every local odd \(z\), one has \(\mathcal E(u,z)=0\).
+\end{enumerate}
+Indeed, for \(y\in Y\) the first condition gives
+\(B(y,\delta w)=0\) for even \(w\). Thus \(B(Y,T)=0\) by local
+exactness. For an odd cycle \(x\) and odd \(z\) this gives
+\(\mathcal E(x,z)=-B(x,\delta z)=0\) as well. Mixed inputs give
+zero by parity. Thus the defect vanishes whenever either input is a
+cycle. Write \(g_0\) for the well-defined form in \eqref{eq:altg} before
+alternation. The map \(\delta v\mapsto D_0v\) on \(T\) is well-defined,
+and
+\[
+ (g_0+g_0^{\mathsf t})(\delta v,\delta w)=\Phi(D_0v,D_0w).
+\]
+Hence the symmetric part induces zero on \(H_U^1\), since it factors
+through \(L\) up to shift.
+
+To pass from cycles to a primitive \(u\) of \(1\), we need the
+second condition. For every odd \(z\) it gives
+\[
+ B(u,\delta z)=B(1,z)-\mathcal E(u,z)=\tau(z).
+\]
+Thus \(B(u,-)\) is a dual primitive of \(\tau\). Its \Cech{} difference
+on \(v\) is \(g_0(\delta v,d_Cu)\), so \(g_0^{\mathsf t}\) sends \(c\)
+to \(c_*\) with the ordinary transpose convention. Consequently
+\(g=(g_0-g_0^{\mathsf t})/2\) sends \(c\) to \(-c_*\), and the same
+contraction argument proves \eqref{eq:gsize} for \(g\).
+This bound persists on a direct complement of split lines in \(T\).
+Indeed \(c\) and \(c_*\) come from the complementary summands on
+the two sides by first line cohomology vanishing, so the projected
+dual class still has nonzero fourth exterior power.
 
 \paragraph{The general product bound.}
 For a fiber unit we normalize the averaged product as in
@@ -2060,8 +2111,9 @@ will rule it out at both primes independently of the trace.
 Suppose \(h=28\), \(D\) is even and the hypotheses of
 Theorem~\ref{thm:C} hold in characteristic five. Then \(a=b=7\).
 
-Recall \(J_0=\{f:f1\in Q(\fm F_1)\}\). Here \(T=V\oplus S\delta t\) on \(U\), with \(V=T'\)
-of rank six and \(t\) the top label. We again write \(I\) for the
+Recall \(J_0=\{f:f1\in Q(\fm F_1)\}\). For the top label \(t\), split
+\(T=V\oplus S\delta t\) on \(U\), where \(V=T'=\ker p_t\) is the
+rank-six complement of the top boundary. We again write \(I\) for the
 ideal of relations on the unit.
 
 \begin{proposition}\label{prop:evenfive} All two-row minors of the matrix of \emph{any list}
@@ -2205,7 +2257,13 @@ Smith orders of the nontop matrix on a curve.
 
 \section{Three primitive lines in even formal dimension}\label{sec:primitive}
 
-Suppose \(D\) is even and two is invertible. A direct way to map
+Assume either set of hypotheses of Theorem~\ref{thm:C}, with \(D\)
+even. In particular two is invertible. After the normalization of
+Section~\ref{sec:dual} we have a graded symmetric strictly unital
+chain product, unique bottom and top labels, and the perfect pairing
+\eqref{eq:3} for which the two differential arrows are adjoint up to sign.
+
+A direct way to map
 an exterior complex of odd primitives to \(F\) would be to
 alternate a product in every arity. The required primitive has a
 term in arity five. At three even arity three presents a problem.
@@ -2216,9 +2274,7 @@ and fourth exterior powers.
 
 \subsection{The least odd class and the unit row}
 
-Use the strictly unital graded symmetric product of
-Section~\ref{sec:dual} and the pairing \eqref{eq:3}. In this
-section \(e=1\), \(w=D+1\), \(u\) is the unit, and \(t\) is the
+In this section \(e=1\), \(w=D+1\), \(u\) is the unit, and \(t\) is the
 top generator normalized by \(\langle u,t\rangle=1\).
 Write \(P=\delta|_{F_0}\), \(Q=\delta|_{F_1}\),
 \(Y=\ker P\) and \(T_1=\ker Q\) on \(U\).
@@ -2869,12 +2925,13 @@ For odd \(D\) and \(b=8\) in characteristic zero or at least seven, a full produ
 
 We next prove a separate entry restriction, valid also at five.
 Suppose \(b=8\) and the alternating form of Section~\ref{sec:degenerate}
-carries \(c\) to the dual connection up to sign. Here \(T'\)
-denotes the odd kernel of the shifted transpose, and \(I_1\)
+carries \(c\) to the dual connection up to sign. Recall that
+\(T_{\mathrm{rev}}=T^\vee[w]\) is the odd kernel of the shifted transpose, and \(I_1\)
 of a matrix denotes its entry ideal. For each eligible top row \(\tau\) used as dual bottom, extend it to a basis of bottom coordinates in \(F'\). Choose the complementary original top basis vector \(v\) dual to this row. Write \(I_v\) for the ideal of coordinates of \(Qv\). Then
 \begin{equation}\label{eq:degree8}
-\text{every ambient coordinate of every section of } T'
-       \text{ belongs to }I_v,\qquad I_1(P)\subseteq I_v .
+\lambda(z')\in I_v\quad
+ (z'\in\Gamma T_{\mathrm{rev}},\ \lambda\text{ a coordinate of }F'_1),
+ \qquad I_1(P)\subseteq I_v .
 \end{equation}
 In particular the inclusion holds for each nonzero top vector when a full product is available.
 
@@ -2885,7 +2942,7 @@ To see this, in dimension eight the missing term in Lemma~\ref{lem:degenerate} i
 \end{equation}
 Use the Pfaffian with the orientation of the paired basis. Generically the form is symplectic. On a four-monomial in such a basis there are zero, one or two full pairs. With no full pair the first term takes all four partners, with the wedge sign. With one full pair the middle term subtracts the original paired contribution and the contribution filling the other empty pair, leaving the negative of the latter. With two full pairs the middle term subtracts two copies of the original and the four single replacements, and the last adds all six two-pair monomials. Only the complementary term remains. This proves \eqref{eq:degree9} on the generic fiber and hence everywhere. In particular no division by the Pfaffian occurs.
 
-On the class \(c^4\) the contraction terms vanish. For a section \(z'\) of \(T'=T^\vee[w]\), wedging \(*c^4\) with \(z'\) amounts to contracting \(c^4\) by this covector, zero by first line cohomology. Consequently \(c_*^4\wedge z'=0\). Contract by any free coordinate \(\lambda\) of \(F_1'\). Again the terms hitting \(c_*\) vanish, so \(\lambda(z')c_*^4=0\). Antisymmetrize into the fourth tensor power and use the right resolutions of Section~\ref{sec:ordered}. Since \(4!\) is invertible the multiple of \(\tau^{\otimes4}\) in index \((1,1,1,1)\) is a boundary of global sections. Its scalar on those four coordinates belongs to the ideal of the \(\tau\)-row of \(Q'\), precisely \(I_v\). This is the coordinate argument of Section~\ref{sec:lowpivot}, used on the transpose with \eqref{eq:degree9} replacing a perfect form. Taking columns of \(P'=P^{\mathsf t}\) proves \eqref{eq:degree8}.
+On the class \(c^4\) the contraction terms vanish. For a section \(z'\) of \(T_{\mathrm{rev}}\), wedging \(*c^4\) with \(z'\) amounts to contracting \(c^4\) by this covector, zero by first line cohomology. Consequently \(c_*^4\wedge z'=0\). Contract by any free coordinate \(\lambda\) of \(F_1'\). Again the terms hitting \(c_*\) vanish, so \(\lambda(z')c_*^4=0\). Antisymmetrize into the fourth tensor power and use the right resolutions of Section~\ref{sec:ordered}. Since \(4!\) is invertible the multiple of \(\tau^{\otimes4}\) in index \((1,1,1,1)\) is a boundary of global sections. Its scalar on those four coordinates belongs to the ideal of the \(\tau\)-row of \(Q'\), precisely \(I_v\). This is the coordinate argument of Section~\ref{sec:lowpivot}, used on the transpose with \eqref{eq:degree9} replacing a perfect form. Taking columns of \(P'=P^{\mathsf t}\) proves \eqref{eq:degree8}.
 
 In particular if \(d\) is the least odd degree and \(d'=\Delta-\max_i e_i\) the least dual odd degree, then all nonzero entries of \(P\) have degree at least \(d'+e\). A nonclosed even generator must have degree at least \(d+d'\). A nonclosed dual even generator must have degree at least \(2d'\). Also no odd line can split on either side by Section~\ref{sec:degenerate}.
 
@@ -6979,6 +7036,64 @@ At every prime \(p\ge11\), Proposition~\ref{prop:through}
 gives a one-bit flag for \(m\le13\), so Proposition~\ref{prop:ordered}
 gives \(m\ge13\) and even top requires \(m\ge14\).
 
+For the general bound at thirteen use Section~\ref{sec:gen13},
+and from seventeen onward use Section~\ref{sec:gen17}. Both verify
+the two conditions of Section~\ref{sec:degenerate} for the top pairing.
+Section~\ref{sec:deg23} gives the degree cutoffs.
+Table~\ref{tab:primeproofs} traces the additional arguments under
+duality from the cyclic model of Section~\ref{sec:cyclic}.
+At eleven and total \(30\), the first row for that prime treats
+one-state descent and the second retains the curved pair.
+At seven the same distinction arises at total \(22\).
+
+\begin{table}[htbp]
+\centering
+\setlength{\belowcaptionskip}{5pt}
+\caption{Sections used to prove the free-action bounds with duality.}
+\label{tab:primeproofs}
+\small
+\setlength{\tabcolsep}{3pt}
+\renewcommand{\arraystretch}{1.14}
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lllll@{}}
+\toprule
+\(p\) & Descent or states & Pairing & Comparison & Obstruction \\
+\midrule
+\(\ge23\) & \ref{sec:onebit}, \ref{sec:cuts}
+ & Top row \ref{sec:product}, \ref{sec:vertex}
+ & Products \ref{sec:layers}--\ref{sec:cancel}
+ & \ref{sec:pd29} (\(p\ge29\)), \ref{sec:arrow23}--\ref{sec:thirty23} (\(p=23\)) \\
+\(19\) & \ref{sec:onebit}, \ref{sec:switch}
+ & \ref{sec:directskew}--\ref{sec:pairedchange}
+ & Two levels \ref{sec:sevenloss}
+ & Odd \ref{sec:nineteen}, even \ref{sec:even28} \\
+\(17\) & \ref{sec:onebit}, \ref{sec:switch}
+ & \ref{sec:directskew}--\ref{sec:pairedchange}
+ & \ref{sec:sevenloss}, \ref{sec:extract}--\ref{sec:connections17}
+ & Odd \ref{sec:regular17}, even \ref{sec:fiverels} \\
+\(13\) & \ref{sec:doublecurve} (\(m\le15\))
+ & \ref{sec:pairedchange}, \ref{sec:lifts}
+ & \ref{sec:lifts}--\ref{sec:copy11}, \ref{sec:pivot13}
+ & Odd \ref{sec:secondodd}, even \ref{sec:evenfinished13} \\
+\(11\) & \ref{sec:doublecurve}, \ref{sec:desc11}--\ref{sec:even11}
+ & \ref{sec:directskew}, \ref{sec:tailflag}
+ & \ref{sec:lifts}--\ref{sec:copy11}, \ref{sec:oddtail}
+ & Tail \ref{sec:oddtail}, cuts \ref{sec:oddeven}--\ref{sec:descendedends} \\
+ & Curved at \(30\) & \ref{sec:tailflag}
+ & Order \ref{sec:mergedorder} & Form \ref{sec:inverseforms}, cases \ref{sec:twelvecases} \\
+\(7\) & \ref{sec:single7}--\ref{sec:seven}, \ref{sec:flatmore}
+ & \ref{sec:directskew}
+ & \ref{sec:smallcurve}, \ref{sec:mergedorder}
+ & Form \ref{sec:inverseforms}, cases \ref{sec:sixseven} \\
+\(5\) & \ref{sec:doublecurve}, \ref{sec:early}
+ & Odd fiber \ref{sec:seven}
+ & Prefixes \ref{sec:early} & Flat blocks \ref{sec:onebit} \\
+\(3\) & Two states \ref{sec:bits3}
+ & Odd fiber \ref{sec:twodeletions}
+ & Prefixes \ref{sec:early} & Deletions \ref{sec:twodeletions} \\
+\bottomrule
+\end{tabular*}
+\end{table}
+
 \subsection{Invariants of the labels and the top equation}\label{sec:odd12}
 We need the ranks also on a minimal replacement. If \(e_i,o_i\) are the
 original even and odd degrees, the determinants in \eqref{eq:5}
@@ -7015,22 +7130,58 @@ At deficit two both ranks are one. Compressing each separately gives
 When the unit restrictions and the \((p-1)\)-st power of the input
 shift are unchanged, the comparison of Section~\ref{sec:cancel}
 permits strictification on both unit columns.
-After top projection all positive output powers vanish. Denote the symmetrized top scalar by \(H\), with \(H(1,-)=\tau\) the chosen last coefficient. Its pairing error is, up to an overall sign,
+After top projection all positive output powers vanish. Denote the symmetrized top scalar by \(H\), with \(H(1,-)=\tau\) the chosen last coefficient. Taking \(B=H\) in Section~\ref{sec:degenerate} and absorbing the overall sign in the top letter \(\sigma\), we obtain
 \begin{equation}\label{eq:top13}
- H(\delta v,w)+(-1)^{|v|}H(v,\delta w)
+ \mathcal E(v,w)=H(\delta v,w)+(-1)^{|v|}H(v,\delta w)
        =\sum_{i+j=p-1}\binom{p-1}{i}\,\sigma(A^iv,A^jw),
 \end{equation}
 where the top letter \(\sigma\) kills the unit. The right side uses only the unchanged power, so averaging the pairing and the corresponding letter here requires no claim of symmetry of the corrected pair shift.
 
+\begin{lemma}[Vanishing on a unit primitive]\label{lem:unitpower}
+In a one-bit flag let \(A\) be strictly triangular of folded degree
+two and commute with \(\delta\). Suppose \(b=\rk T<p\) and every
+odd free generator has folded degree at least \(p\). Then
+\(A^b\eta=0\) for every local homogeneous odd \(\eta\) with
+\(\delta\eta=1\). In particular, if the odd-odd defect is a sum of
+terms \(\sigma(A^iv,A^jw)\) with \(i\ge b\) in every surviving term,
+then \(\mathcal E(\eta,z)=0\) for every odd \(z\).
+\end{lemma}
+\begin{proof}
+The nilpotent restriction of \(A\) to \(T\) satisfies \(A^bT=0\)
+over the fraction field and hence on \(U\). Local homogeneous
+primitives exist by exactness and differ on overlaps by sections
+of \(T\). Thus their \(A^b\)-images glue to a global section of
+the free odd bundle, independent of the chosen lifts. It is polynomial
+by Section~\ref{sec:ker} and has degree \(2b-p<p\), since
+\(|\eta|=-p\). It must vanish. Every indicated term now vanishes
+in its first slot at \(\eta\).
+\end{proof}
+
 \subsection{The general estimates from seventeen onward}\label{sec:gen17}
 
-Use the hypotheses on \(X,G\) of Theorem~\ref{thm:B}, with the duality condition removed. We retain the notation above for the one-bit descent, the operator \(A\), the cuts \(t,u=m-t-1\), and the pair shift \(A_2=A\otimes1+1\otimes A\). In particular \(A\) has degree two in the folded grading, is strictly triangular and commutes with \(\delta\). Assume \(h<28\). By Lemma~\ref{lem:perfect} and Proposition~\ref{prop:through}, for \(p\ge11\) we have \(m\le13\le p+2\) and the one-bit flag, to which Section~\ref{sec:ordered} and Section~\ref{sec:degenerate} apply. Thus \(h\ge26\). The only case left for 28 is
+Use the space and action hypotheses of Theorem~\ref{thm:B} without
+duality. Suppose \(p\ge11\) and \(h<28\). Lemma~\ref{lem:perfect}
+gives \(m\le13\le p+2\), so Proposition~\ref{prop:through} gives
+one-bit descent. Proposition~\ref{prop:ordered} alone gives
+\(a\ge6,\ b\ge7\), hence \(h=2(a+b)\ge26\). For even \(D\) it
+gives \(a,b\ge7\) and \(h\ge28\). The only case left is
 \begin{equation}\label{eq:degree4}
 m=13,\qquad D\text{ odd},\qquad(a,b)=(6,7).
 \end{equation}
-For this case the bound of Section~\ref{sec:cuts} on a one-change path is \(L=2m-\min(a,b)-3=17\), and \(t\ge3,\ u\le9\).
+Keep the notation \(t,u=m-t-1\) and \(A_2=A\otimes1+1\otimes A\).
+The shift \(A\) is strictly triangular of folded degree two and
+commutes with \(\delta\). The odd generator degrees are positive
+multiples of \(p\). We write \(\eta\) for a local homogeneous odd
+primitive of \(1\). In \eqref{eq:degree4} the bound of
+Section~\ref{sec:cuts} on a one-change path is
+\(L=2m-\min(a,b)-3=17\), and \(t\ge3,\ u\le9\).
 
-For \(p\ge19\), Proposition~\ref{prop:tests} applies. At 19 use test II for \(u<9\) and its equality case for \(u=9\), since \(17<18\) and \(2m-3+9=32<36\). At larger primes use II. In all cases \(3(p-2)+1\ge50\). Take the last top row after the strict unit normalization of Section~\ref{sec:product}. In \eqref{eq:binary} every positive output power disappears. The input exponents sum to \(p-1\), so the only potential error is at 19 with exponents \(9,9\). Both powers kill both kernels by triangularity on spaces of ranks six and seven. Section~\ref{sec:degenerate} applies and excludes \eqref{eq:degree4}.
+For \(p\ge19\), Proposition~\ref{prop:tests} applies. At 19 use test II for \(u<9\) and its equality case for \(u=9\), since \(17<18\) and \(2m-3+9=32<36\). At larger primes use II. In all cases \(3(p-2)+1\ge50\). Take the last top row after the strict unit normalization of Section~\ref{sec:product}. In \eqref{eq:binary} every positive output power disappears. The input exponents sum to \(p-1\), so the only potential error is at 19 with exponents \(9,9\).
+In that case take \(D_0=A^9\) in both even slots, since \(A^6Y=0\).
+On odd inputs \(i=9\ge b=7\) and \(2b-p=-5<19\), so
+Lemma~\ref{lem:unitpower} gives \(A^7\eta=0\) and
+\(\mathcal E(\eta,z)=0\) for every odd \(z\). Thus in all cases
+Section~\ref{sec:degenerate} gives \(b\ge8\), excluding \eqref{eq:degree4}.
 
 \paragraph{The pair comparison at seventeen.}
 
@@ -7049,7 +7200,13 @@ In fact
 \]
 Terms with a 32-edge correction and the other fifteen factors have at least 47 edges. With any further correction they exceed 50, and otherwise have at most two changes, already excluded. Terms with only 17-single corrections in addition to ordinary factors have at least 32 single steps against 18. Here the ordinary factors count as singles. These concatenations use the same strictly triangular label order on each leg as the comparison, as in Section~\ref{sec:odd12}.
 
-Consequently the retained-letter argument of Section~\ref{sec:cancel} and Section~\ref{sec:odd12} gives strict unit columns and exactly the original power in the top-row equation. Indeed the restrictions of the source on the two unit columns are unchanged. The two unit homotopies can be made equal on their intersection and extended as graded maps as in Section~\ref{sec:product}. The top row kills all positive output powers. Average the resulting top identity with its transpose using the unchanged input power, so that no symmetry of the corrected letter is required. Each remaining term has exponents \(i+j=16,\ i,j\le9\), hence \(i,j\ge7\). It vanishes on cycles in either slot and factors through the free targets of the powers in both slots (one can use \(A^7\) on each). Section~\ref{sec:degenerate} again excludes \eqref{eq:degree4}. This proves \(h\ge28\) for \(p\ge17\). It also proves 28 for even \(D\) already at \(p\ge11\).
+Consequently the retained-letter argument of Section~\ref{sec:cancel} and Section~\ref{sec:odd12} gives strict unit columns and exactly the original power in the top-row equation. Indeed the restrictions of the source on the two unit columns are unchanged. The two unit homotopies can be made equal on their intersection and extended as graded maps as in Section~\ref{sec:product}. The top row kills all positive output powers. Average the resulting top identity with its transpose using the unchanged input power, so that no symmetry of the corrected letter is required. Each remaining term has exponents \(i+j=16,\ i,j\le9\), hence \(i,j\ge7\).
+The even defect factors through \(D_0=A^7\) in both slots and
+\(D_0Y=0\). On odd inputs \(i\ge7=b\) and \(2b-p=-3<17\).
+Lemma~\ref{lem:unitpower} gives \(A^7\eta=0\), hence
+\(\mathcal E(\eta,z)=0\) for every odd \(z\).
+Section~\ref{sec:degenerate} again excludes \eqref{eq:degree4}.
+This proves \(h\ge28\) for \(p\ge17\).
 
 Independently, for \(3l-2<p\) in the range \(p\ge5\), Proposition~\ref{prop:short} gives an ordinary chain product inducing cup. The flag and finite homology are supplied by the short transfer in Section~\ref{sec:transfer} and Section~\ref{sec:short}. All ordinary binary bounds apply then.
 
@@ -7091,15 +7248,31 @@ Thus the scalar is unchanged. A letter correction with \(n=j\) has only singles 
 
 \paragraph{Top projection.}
 
-By \eqref{eq:top13} and the retained-letter argument in Section~\ref{sec:gen17}, the symmetrized top scalar \(B\) has strict unit row \(\tau\). Its chain-rule defect is a sum of terms \(\binom{12}{i}\sigma(A^iv,A^{12-i}w)\) with the top letter zero on a unit, as in \eqref{eq:top13}. For even arguments all surviving exponents are at least five by \eqref{eq:degree10}, and the maps \(A^i\bmod S1\) kill \(Y\) for those exponents. This gives \(B(Y,T)=0\) by a local lift and gives the free factorization of the symmetric part of \(g\) required in Section~\ref{sec:degenerate}.
+By \eqref{eq:top13} and the retained-letter argument in Section~\ref{sec:gen17}, the symmetrized top scalar \(B\) has strict unit row \(\tau\). Its chain-rule defect is a sum of terms \(\binom{12}{i}\sigma(A^iv,A^{12-i}w)\) with the top letter zero on a unit, as in \eqref{eq:top13}. For even arguments all surviving exponents are at least five by \eqref{eq:degree10}, so the even defect factors in both slots through
+\(D_0=A^5\bmod S1:F_0\to F_0/S1\). This free target suffices
+because \(A1=0\) and the letter kills the unit. By \eqref{eq:degree10},
+\(D_0Y=0\), giving \(B(Y,T)=0\) as in Section~\ref{sec:degenerate}.
 
-For the odd arguments take a local homogeneous primitive \(v\) of the unit and arbitrary odd \(w\). Let \(k\le7\) be the generic nilpotence index of \(A\) on \(T\). Then \(A^kv\) glues globally, since differences lie in \(T\) before applying the power. Its degree \(2k-13\le1\) is less than the least free odd degree, at least 13. Hence \(A^kv=0\), including when \(k=7\). Only \(i\ge4\) can contribute to the error. If \(k\ge5\), over the fraction field there is a unique length-\(k\) string on \(T\), with all remaining strings of length at most two. The component of \(Av\in T\) in the long string is in its image under \(A\), since \(A^{k-1}Av=0\). Thus \(A^4v=A^4z\) for some \(z\in T\) over the field, as the other strings die in three steps. If \(k\le4\) take \(z=0\). The defect is unchanged by this substitution, and vanishes on \(z,w\) by mixed orthogonality. Equality extends on each chart. Therefore \(B(v,\delta w)=\tau(w)\). The primitive calculation of Section~\ref{sec:degenerate} gives the nonzero fourth exterior image under the alternating part of \(g\), contradicting \(b=7\). This proves the global free-action bound \emph{28 for every prime at least thirteen}.
+For the odd arguments take a local homogeneous primitive \(v\) of the unit and arbitrary odd \(w\). Let \(k\le7\) be the generic nilpotence index of \(A\) on \(T\). Then \(A^kv\) glues globally, since differences lie in \(T\) before applying the power. Its degree \(2k-13\le1\) is less than the least free odd degree, at least 13. Hence \(A^kv=0\), including when \(k=7\). Only \(i\ge4\) can contribute to the error. If \(k\ge5\), over the fraction field there is a unique length-\(k\) string on \(T\), with all remaining strings of length at most two. The component of \(Av\in T\) in the long string is in its image under \(A\), since \(A^{k-1}Av=0\). Thus \(A^4v=A^4z\) for some \(z\in T\) over the field, as the other strings die in three steps. If \(k\le4\) take \(z=0\). The defect is unchanged by this substitution, and
+\(\mathcal E(z,w)=-B(z,\delta w)=0\) by \(B(Y,T)=0\).
+Thus \(\mathcal E(v,w)=0\) on every chart, since equality holds
+over the fraction field. This verifies the primitive condition
+\(B(v,\delta w)=\tau(w)\) of Section~\ref{sec:degenerate}.
+The alternating part therefore gives \(b\ge8\), contradicting \(b=7\). This proves the global free-action bound \emph{28 for every prime at least thirteen}.
 
 \section{Degree bounds for free actions}\label{sec:deg23}
 
 We prove the same degree-fourteen assertion at every \(p\ge23\). By Section~\ref{sec:gen17} only \(m=14,15\) need be considered. We have one-bit descent. For odd \(D\) the initial additive bound gives \(\min(a,b)\ge6\), and for even \(D\) it gives at least seven. Thus \(L_{\rm path}\le21,\ u\le11\) in the notation of Section~\ref{sec:cuts}. Here \(p-1>L_{\rm path}\) and \(2p-3>2m-1\), giving \eqref{eq:descent}. Work with the resulting ordinary minimal flag over \(S\). Its base change under \(t_i=\alpha_i^p\) has exactly the folded differential. Its kernel ranks and generator labels are unchanged.
 
-Test II of Proposition~\ref{prop:tests} applies, including the equality clause since \(21<22\), \(2m-3+u\le38<44\), \(2m-1+u\le40<44\) and \(3(p-2)+1\ge58\). The folded binary scalar has strict unit. For odd \(D\) the top error vanishes except possibly at \(p=23,\ u=11\), with exponents \(11,11\), which kill both kernels of ranks at most nine. Thus Section~\ref{sec:degenerate} gives \(b\ge8\). This takes place before descending any product.
+Test II of Proposition~\ref{prop:tests} applies, including the equality clause since \(21<22\), \(2m-3+u\le38<44\), \(2m-1+u\le40<44\) and \(3(p-2)+1\ge58\). The folded binary scalar has strict unit. For odd \(D\) the top error vanishes except possibly at
+\(p=23,\ u=11\), with exponents \(11,11\). Here \(m\le15\)
+and \(a\ge6,\ b\ge7\) give \(b\le9,\ a\le8\). The even defect
+factors through \(D_0=A^{11}\) in both slots, with \(D_0Y=0\).
+On odd inputs \(i=11\ge b\) and \(2b-p\le-5<23\). For every local
+homogeneous odd primitive \(\eta\) of \(1\), Lemma~\ref{lem:unitpower}
+gives \(A^b\eta=0\), hence \(\mathcal E(\eta,z)=0\) for all odd \(z\).
+Thus Section~\ref{sec:degenerate} gives \(b\ge8\) before any product
+is descended.
 
 It remains to justify the linear test of Section~\ref{sec:lineartest}. The bottom is unique. If a degree-one column in the ordinary flag has nonzero differential, specialize \(\alpha_i=\lambda_i z\) so the column evaluates to a nonzero multiple of \(z^p u_0\), writing \(u_0\) for the unit. Rescale the degree-one generator \(y\) accordingly. Over an algebraic closure such a direction exists. Write \(d\) for the coefficient of \(z^p\) in \(\delta\), \(B\) for that of \(z\) in \(A\), \(\mu_0\) for the constant term of the scalar and \(\sigma_1\) for the linear term of its letter. These are the first possible orders. Indeed entries of \(\delta\) have order at least \(p\) by descent, those of \(A\) have degree two relative to labels divisible by \(p\), and \(\sigma\) has relative degree \(2-p\). The last two orders are congruent to one modulo \(p\) since \(\deg z=2\). In particular \(B^{u+1}=0,\ dy=u_0\).
 
@@ -7117,7 +7290,10 @@ For free actions at \(p\ge23\) take the comparison of Section~\ref{sec:deg23}, w
 Thus Section~\ref{sec:sevenframe} excludes \(b=7\), leaving only
 \((7,8)\) below \(32\) for even \(D\).
 For odd \(D\) the Pfaffian obstruction of Section~\ref{sec:pfentry}
-also holds for free actions at \(p\ge23\) and \(b=8,\ a\le7\), using the folded form with the error gone or its alternating part in the equality case and Lemma~\ref{lem:cancel}. More directly, in the equality case apply the descended cycle operation for the fifth exterior class and extend that class back by faithful flatness. Contraction by any perfect alternating form kills it by line vanishing, contradicting Corollary~\ref{cor:fifth}. The obstruction to a constant Pfaffian supplies no inverse for a positive-degree polynomial.
+also holds for free actions at \(p\ge23\) and \(b=8,\ a\le7\), using Lemma~\ref{lem:cancel} and the alternating form of
+Section~\ref{sec:deg23}. The primitive calculation there ensures
+that this form carries \(c\) to the dual connection up to sign
+even at \(p=23,\ u=11\). More directly, in the equality case apply the descended cycle operation for the fifth exterior class and extend that class back by faithful flatness. Contraction by any perfect alternating form kills it by line vanishing, contradicting Corollary~\ref{cor:fifth}. The obstruction to a constant Pfaffian supplies no inverse for a positive-degree polynomial.
 
 \subsection{Even top at nineteen}\label{sec:gen19}
 
@@ -7125,7 +7301,17 @@ At \(p=19\) the even-top conclusion \(h\ge30\) still holds. Also at \(h=28\) the
 
 For even \(D\), the additive ranks are \(7,7\), so \(u\le9\). The rectangular refinement in Section~\ref{sec:odd12} gives \(L_{\rm path}\le17\) since each arrow has rank seven, and its opposite and opposite transpose require deficit four. Explicitly, in deficit two with both blocks contributing, primitive compression would bound each of the two sizes by \(7+1-4=4\), contradicting the required sum nine. A vanishing block gives the extreme split ruled out by the fourth power. Thus the sum is at least ten. In particular Frobenius descent holds since \(18>17\) and \(35>27\).
 
-For odd \(D\) we have \(u\le10,\ L_{\rm path}\le19\). In both parities the kernel preservation induction used in Section~\ref{sec:gen17} applies. Positive loss satisfies \(1\le j\le n\le3\) since now \(k'=1+17n+j\le54\). At \(n=3\) at least 53 edges with at most four changes exceed \(\max(19+27,25+25)\). At \(n=j\) only the all-single letter with \(n=1\) could survive. It has length 19. For \(n=2,j=1\) the scalar needs 36 against \(19+10\), and a letter would have length 36. The two possible corrections vanish on unit restrictions. The eighteenth power is unchanged because a 36-edge correction needs at least 53 edges with at most two changes if alone and exceeds 54 if accompanied by another. A word with only 19-single corrections and ordinary factors needs at least 36 singles against 20. For odd \(D\) the top error thus has both exponents at least eight and kills the kernels. This proves the claimed odd split by Section~\ref{sec:degenerate}.
+For odd \(D\) we have \(u\le10,\ L_{\rm path}\le19\). In both parities the kernel preservation induction used in Section~\ref{sec:gen17} applies. Positive loss satisfies \(1\le j\le n\le3\) since now \(k'=1+17n+j\le54\). At \(n=3\) at least 53 edges with at most four changes exceed \(\max(19+27,25+25)\). At \(n=j\) only the all-single letter with \(n=1\) could survive. It has length 19. For \(n=2,j=1\) the scalar needs 36 against \(19+10\), and a letter would have length 36. The two possible corrections vanish on unit restrictions. The eighteenth power is unchanged because a 36-edge correction needs at least 53 edges with at most two changes if alone and exceeds 54 if accompanied by another. A word with only 19-single corrections and ordinary factors needs at least 36 singles against 20.
+
+For odd \(D\), strictification and \eqref{eq:top13} now give
+\(i+j=18\) with \(i,j\le10\), so \(i,j\ge8\). Since \(m=14\)
+and \(a\ge6,\ b\ge7\), we have \(b\le8,\ a\le7\). Thus
+\(D_0=A^8\) kills \(Y\) and gives the even factorization in both
+slots. On odd inputs \(i\ge8\ge b\) and \(2b-p\le-3<19\).
+Lemma~\ref{lem:unitpower} gives \(A^b\eta=0\) for every local
+homogeneous odd primitive \(\eta\) of \(1\), so
+\(\mathcal E(\eta,z)=0\) for every odd \(z\). By
+Section~\ref{sec:degenerate}, \(b\ge8\), forcing \((a,b)=(6,8)\).
 
 For even \(D\) there are no corrections at all. The 19 singles exceed 18. At length 36 two one-change paths have total at most 34, and one two-change path plus a single run has at most \(25+9\) edges. A triple letter leaves one unrestricted constant-parity path and a single run, also too short. Thus the strict comparison gives \eqref{eq:binary}.
 
@@ -7161,7 +7347,22 @@ Sections~\ref{sec:ev23} and~\ref{sec:gen19}.
 
 At \(p=17,\ m=14,\ D\) odd, \((7,7)\) is impossible. In this case \(u\le10,\ L_{\rm path}\le18\). By \eqref{eq:rectangle}, each oriented prefix imbalance is at most five, since the full one-change subsequence has \(m-1=13\) plus that imbalance in edges. Thus a two-change path has at most 23. The positive-loss lengths for \(n\ge3\) start at 47 with at most four changes at \(n=3\), against \(\max(23+23,18+27)=46\). At \(n=4\) the length already exceeds 54. As in Section~\ref{sec:gen17}, for \(n=2,j=1\) the scalar needs 32 against \(18+10\), and at \(n=j\) only a 17-single correction could survive. The preservation induction is valid since \(16\ge13\). The letter corrections of lengths 17 and 32 vanish on either unit, and the sixteenth power is unchanged by the same 47-edge bound and the 20-single cap.
 
-Modulo the unit the even power cap is nine, by the saturated path argument of \eqref{eq:degree10} with cost at least three. Thus in the even top-error identity each exponent is at least seven and kills \(Y\). The odd primitive argument at the end of Section~\ref{sec:gen13} applies with \(k\le7\), since \(2k-17<0\) and only input powers of order at least six can occur. If \(k=7\) the long string is the entire odd kernel. This proves that the alternating form carries the first connection to the dual first connection and excludes \((7,7)\) as before. Thus the only odd pair at total 28 for \(p\ge17\) is \((6,8)\).
+Modulo the unit the even power cap is nine, by the saturated path
+argument of \eqref{eq:degree10} with cost at least three. Thus the
+even defect in \eqref{eq:top13} factors through \(D_0=A^7\) in
+both slots, with \(D_0Y=0\). In particular \(B(Y,T)=0\) for the
+symmetrized top pairing \(B\).
+On odd inputs the first exponent can be as small as six. As in
+Section~\ref{sec:gen13}, let \(k\le7\) be the generic nilpotence
+index on \(T\). For a local homogeneous odd primitive \(\eta\) of
+\(1\), \(A^k\eta\) glues and vanishes by \(2k-17<0\). If \(k\le6\)
+this kills every term. If \(k=7\), the single seven-string gives
+\(A\eta\in\ker(A^6|_T)=AT\) over the fraction field. Choose
+\(z\in T\) there with \(Az=A\eta\). For every odd \(w\) we get
+\(\mathcal E(\eta,w)=\mathcal E(z,w)=-B(z,\delta w)=0\),
+hence the same vanishing on each chart. Both conditions of
+Section~\ref{sec:degenerate} hold, excluding \((7,7)\).
+Thus the only odd pair at total 28 for \(p\ge17\) is \((6,8)\).
 
 \subsection{Components}\label{sec:components}
 
@@ -7215,7 +7416,7 @@ We verify the connection rule. Connect the left input from index \(i-1\) to \(i\
 For precision, the error represents zero in the true cycle bundle. Before summing, the output is in the sheaf \(\widehat Z_l=\{x\in F_l:dx\in A^6 Z_{1-l}\}\), \(Z_0=Y,Z_1=T\), by commutation. This holds on the ambient free inputs as well, with the unit quotient allowed by strictification. Therefore the preceding free coboundary argument applies in \(\widehat Z_l\). The sum lies in \(Z_l\) since the preceding product is cycle-valued. For \(l=1\), \(A^6Y=0\). For \(l=0\), \(A^6T\) is generated as a sheaf by \(A^6dt_{\rm top}\), since \(A^6T_0=0\). This image is zero or isomorphic as a sheaf to a line, and has a lift \(A^6t_{\rm top}\). Consequently \(H^i_U(Z_l)\to H^i_U(\widehat Z_l)\) is injective for the required \(i=2,3\). This justifies computing the next connection by the primitive \(\nu(v,z)\). Its \Cech{} difference is \(\nu(d_Cv,z)\), with the usual cup convention. The starting product is \(\nu(1,z)=z\). Intermediate projections in indices below four preserve classes by line vanishing. The resulting left-nested map takes \(c_V\) four times to \(P_4(1)\). This proves \eqref{eq:idealV}.
 
 \textbf{Primitive identities.} Every admissible \(y\) in \eqref{eq:admissible} satisfies \(A^4y=0\), since \(A^4u=0\) and \(A^4\theta(V)=0\). This persists over the local ring. In \eqref{eq:binom} on \(y_i,y_j\) the sum of the caps is \(7+3+3=13<16\), so \eqref{eq:tensorV} holds unchanged. On \(y,x\) for arbitrary even \(x\) the error has output in \(A^6 F_0\). In the Nakayama argument of Section~\ref{sec:smallpres} take the quotient of the first eight coordinates by the projections of \textbf{both} \(Q\) and \(A^6|F_0\). The latter has rank at most two since on twelve dimensions with all strings of length at most eight, only one string can exceed six and it contributes at most two. Thus the combined generic rank is at most \(5+2=7<8\), a minors bound valid in every domain quotient. The same argument gives the five independent relations. Equation \eqref{eq:tensorV} and saturation again contradict the nine available generators. This concludes the projected calculation.
-\subsection{Duality from twenty-nine onward}
+\subsection{Duality from twenty-nine onward}\label{sec:pd29}
 
 By \eqref{eq:rectangle} we have \(L\le23\), so \eqref{eq:descent} and test I hold for \(p\ge29\).
 For example \(2p-3>29\) and \(\max(46,43)<56\). If \(H(A)^2=0\), use the cyclic
@@ -7237,7 +7438,7 @@ pairing at the last quotient is the same top coefficient. This gives the perfect
 homology. The connections in \eqref{eq:7} only use products of a lift against a cycle. Thus
 Proposition~\ref{prop:odd} forces \(b\ge12\), a contradiction.
 
-\subsection{A single descended arrow at twenty-three}
+\subsection{A single descended arrow at twenty-three}\label{sec:arrow23}
 
 \begin{lemma}\label{lem:onearrow}
 Let \(p=23,\ 13\le m\le15\), and assume duality with \(D\) odd. Suppose \(u\le11\),
@@ -7330,7 +7531,7 @@ the pairing of a cycle with a lift. The triangularity and the two extreme lines 
 invariant subquotient, and the induced actions of \(A,B_*\) agree on homology by their homotopy.
 Lemma~\ref{lem:onearrow} finishes the argument.
 
-\subsection{Total thirty at twenty-three}
+\subsection{Total thirty at twenty-three}\label{sec:thirty23}
 
 Here \(m=15\) and \(D\) is odd. First \(a=4\) would give an even plane, so \(H(A)=0\). Since
 \(u+5\le17<22\), the polynomial equivalence preserves the plane. The one-layer plane
@@ -7424,7 +7625,13 @@ at \(\alpha=0\) each has order \(mp\), so each bit rank is \(m\)
 at every nonvertex point. Proposition~\ref{prop:through} now gives
 one-bit descent for \(m\le p+2,\ p\ge5\).
 
-\paragraph{Ranks and cuts in any paired presentation.}
+\paragraph{Ranks and cuts in a paired presentation after one-state descent.}
+Assume one-bit descent as in Section~\ref{sec:onebit}. Thus
+\(\delta^2=0\) and the single differential is split exact on \(U\).
+Writing \(P=\delta|_{F_0}\) and \(Q=\delta|_{F_1}\), we have
+\[
+ Y=\ker P=\im Q,\qquad T=\ker Q=\im P,\qquad a+b=m.
+\]
 For even \(D\) each kernel is isotropic in its own free parity by
 skewness and exactness. Hence \(a=b=m/2\), with perfect pairing
 \([y,\delta v]=P_c(y,v)\) between \(Y,T\). For odd \(D\)
@@ -7433,8 +7640,10 @@ Lemma~\ref{lem:plane} gives \(a\ge5\). The forms
 \(\gamma(\delta v,\delta w)=P_c(v,\delta w)\) on \(T\)
 are perfect symmetric and alternating respectively. Indeed
 opposite parities pair perfectly and the annihilator of each
-kernel is the other kernel. Thus \(b\) is even and \(b\ge8\)
-by \eqref{eq:gsize}. Combined with \(a\ge6\) from
+kernel is the other kernel. The skewness of \(\delta\) gives
+\eqref{eq:topB} for \(P_c\), with unit row the normalized top
+coefficient. Thus \(b\) is even and \(b\ge8\) by \eqref{eq:gsize}.
+Combined with \(a\ge6\) from
 Proposition~\ref{prop:ordered}, this proves \(28\) at eleven
 and thirteen, in view of the even estimate in Section~\ref{sec:bounds}.
 We will also use the weaker input \(a\ge5\) separately in the
@@ -10389,10 +10598,19 @@ switch into an interval in the omission estimate of Section~\ref{sec:words11} lo
 \(14-2t\) edges of the estimate, by adding the two omitted counts at the break. A double costs
 one excess and adds at most \(7-t\), a triple costs two and adds at most \(14-2t\), and higher
 letters satisfy the same bound per excess. Thus a single leg with excess \(j'\) has cap
-\(13-t+(7-t)j'\), also bounded by 27. The first loss on a unit column needs at least eleven
-steps, the second at least twenty with at most two excess against at most fifteen, and higher
-orders exceed 27. On the first two odd inputs both legs together have at most two steps by
-strictness. The two strict unit columns and \(A^{10}=0\) now give \(P v(O_1,O_2)=w_{12}\).
+\(13-t+(7-t)j'\), also bounded by 27. By Section~\ref{sec:words11},
+a positive loss of order \(n\) needs at least \(2+(p-2)n\) steps
+and has excess at most \(2n-2\). On a unit column only one leg
+is active. At \(n=1\) it has at most \(9<11\) steps, at \(n=2\)
+at most \(9+2\cdot3=15<20\), and for \(n\ge3\) the required
+length is at least \(29>27\).
+
+On \((O_1,O_2)\) strict lowering allows at most one step from
+\(O_1\) and two from \(O_2\), hence at most \(3<11\) in total.
+Thus no positive loss occurs here either. The primitive pair shift
+kills this input since \(AO_1=AO_2=0\), and \(A^{p-1}=0\) since
+\(A^{10}=0\). Equation~\eqref{eq:lift2} and the two strict unit
+columns now give \(P v(O_1,O_2)=f_1O_2-f_2O_1=w_{12}\).
 
 Every even column before \(O_3\) has image a polynomial multiple of this primitive relation.
 The first nonunit one there must occur at degree \(d_1+d_2\) and map to a nonzero constant
@@ -11831,7 +12049,9 @@ return. Consequently \(u,l\le p-2\) and
 \[
              y_M\ge u+[l>0],\qquad y_N\ge l+[u>0].
 \]
-Here brackets denote indicators. Both counts are positive by the unit, also after exchange. We can include \(F_u\) as pure first output
+Here brackets denote indicators. The unit makes at least one of
+\(u,l\) positive, so both zero-row counts \(y_M,y_N\) are positive,
+also after exchange. We can include \(F_u\) as pure first output
 lines in \(M\), paid for by the right columns on \(F_u\), since these land there and
 \(C^{p-1}F_u=0\). Similarly use \(G_l\) in \(N\). An additional pure line need only have a
 primitive generator if its kernel equation holds. All projections off coordinate lines are
@@ -12784,10 +13004,17 @@ the shifts are skew, and the arrows are adjoints up to sign.
 
 If either sixth power vanishes at a nonvertex point then
 \(r+s_0\ge m\). For example, \(B^6=0\) implies \(PQ=0\) at
-that point. In \(M_1\) project to the second output and reduce
-the first output modulo \(\im Q\). The rank becomes the sum of
-the two scalar ranks there plus the rank of \(C\) on
-\(\ker P/\im Q\). A nilpotent on a nonzero quotient cannot be
+that point. Projection of \(\im M_1\) to the second output gives
+\(\im P\), with kernel \((\im Q+C\ker P)\oplus0\). Modulo
+\(\im Q\) the first component is the image of the induced
+endomorphism \(\bar C\) of \(\ker P/\im Q\), since \(C\) preserves
+both spaces. Adding back the rank of the original \(Q\)-block gives
+the pointwise identity
+\[
+ m=\rk M_1=\rk P+\rk Q+\rk\bar C,\qquad
+ \rk\bar C=\dim(\ker P/\im Q).
+\]
+A nilpotent on a nonzero quotient cannot be
 surjective. Thus this quotient is zero, and generic ranks can
 only be larger. The other case uses \(N_1\).
 
@@ -14147,9 +14374,11 @@ nonzero cohomology the resulting free flag, forgetting its grading, has support 
 codimension five over the regular domain \(S\). Thus the \(C_2\)-Tate and Frobenius argument of
 Keller VandeBogert
 \cite[Theorem~A]{VB} gives \(32\) even without duality.
-The same theorem applies directly to the finite free flag in
-Theorem~\ref{thm:C} over a field of characteristic two, since
-finite nonzero homology again gives codimension five.
+Drop the restriction \(\operatorname{char}k\ne2\) from the setup
+of Theorem~\ref{thm:C} and take \(k\) of characteristic two.
+The same finite free differential flag then satisfies VandeBogert's
+Theorem~A directly, since finite nonzero homology again gives
+codimension five.
 
 For free continuous actions on finite CW complexes,
 VandeBogert \cite[Corollary~C]{VB} gives the bound of

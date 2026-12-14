@@ -1,4 +1,4 @@
-4fd6eeb91e7daa288f2b8ca4149611df9faf901528a456147abcd76dc9435732  main.pdf
-2c66ffa830af903e5ca77526d19b427a0ff2f4d8ac4bb73346bcaeae626b84c7  main.tex
+db27cd7344060f680974594fc9bf3915e74b6bba23d9d76a175a2b6eb769aa11  main.pdf
+b9640789b0cd9fa509dab99ba214b6f691077cdd7ed78d31cf1f79b9bf48a6c1  main.tex
 0fbdc505bb3bd04c561df13ef40359c355e3dc9c93306260ac78d1129a14ced8  verify_carlsson_rank5_pd.py
-872e690bcc1dc18e88633f328ba45389ae0a3870cae1a84136e52004d59e02d6  carlsson-conjecture-rank-five-poincare-duality-mod-p-v6.0.0.tar.gz
+daa9b7bef534a0d9915e3f0c8c446b71fd2c43394351d43334d9e213860becb6  carlsson-conjecture-rank-five-poincare-duality-mod-p-v6.1.0.tar.gz
